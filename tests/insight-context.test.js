@@ -1,0 +1,27 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { buildPrompt } = require("../server");
+const DiscoveryEngine = require("../dist/discovery-engine");
+
+test("insight prompt includes run conditions and baseline audit", () => {
+  const runs = [
+    { uid: "b", id: "base", experiment: "基线", model: "Base", group: "main", dataset: "AID", split: "v1", seed: 42, accuracy: 90 },
+    { uid: "n", id: "new", experiment: "新方法", model: "Fusion", group: "main", dataset: "AID", split: "v2", seed: 42, accuracy: 93 },
+  ];
+  const prompt = buildPrompt({ project: { experimentName: "测试", dataset: "AID", baselineUid: "b" }, runs, agentMode: "review" });
+  assert.match(prompt, /本次分析整个实验/);
+  assert.match(prompt, /"split":"v2"/);
+  assert.match(prompt, /"comparable":false/);
+  assert.match(prompt, /数据划分不同/);
+});
+
+test("selected discovery finding is recomputed before passing it to the model", () => {
+  const base = { id: "base", experiment: "完整模型", model: "Full", group: "main", dataset: "AID", split: "v1", config_id: "c", lr: "0.001", batch: "32", seed: "42", hardware: "T4", accuracy: 90, params: 20 };
+  const ablation = { ...base, id: "abl", experiment: "去除门控", model: "NoGate", group: "ablation", variant: "去除门控", baseline_id: "base", accuracy: 92, params: 16 };
+  const runs = [base, ablation];
+  const finding = DiscoveryEngine.analyze(runs, { dataset: "AID" }).findings.find(item => item.kind === "ablation");
+  const payload = { project: { dataset: "AID" }, runs, agentMode: "review", findingContext: finding };
+  assert.match(buildPrompt(payload), /本次只分析选中的数据发现线索/);
+  assert.throws(() => buildPrompt({ ...payload, findingContext: { ...finding, signature: "tampered" } }), /不一致/);
+  assert.throws(() => buildPrompt({ ...payload, findingContext: { ...finding, settings: null } }), /缺少重算/);
+});

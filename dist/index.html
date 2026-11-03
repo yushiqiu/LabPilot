@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LabPilot Research</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
+    <link rel="stylesheet" href="./styles.css?v=20261103-account" />
+    <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
+    <link rel="stylesheet" href="./story.css?v=20261102-neural" />
+  </head>
+  <body>
+    <section id="loginScreen" class="login-screen">
+      <img class="login-neural-art" src="./assets/labpilot-neural-profile.png" alt="" aria-hidden="true" />
+      <header class="login-masthead">
+        <a class="brand login-logo" href="#" aria-label="LabPilot Research 首页">
+          <img class="brand-icon" src="./assets/labpilot-logo.svg" alt="" width="52" height="52" />
+          <span class="brand-copy"><strong>LabPilot</strong><small>RESEARCH WORKSPACE</small></span>
+        </a>
+        <div class="login-masthead-actions"><span class="login-masthead-note">让研究有迹可循</span><button id="openAuthNav" class="login-nav-action" type="button">登录 <span aria-hidden="true">↗</span></button></div>
+      </header>
+      <div class="login-visual">
+        <p class="login-kicker"><span></span> 为每一个研究想法而建</p>
+        <h1><span class="hero-line">每一次验证，</span><span class="hero-line">都离发现<span class="hero-accent">更近一步。</span></span></h1>
+        <p class="login-description">从实验记录到研究线索，串联想法的每一次迭代。<br class="login-desktop-break" />让数据有序，让下一步更清晰。</p>
+        <div class="login-journey" aria-label="研究流程：实验记录、版本验证、数据发现">
+          <div class="journey-step"><span class="journey-index" aria-hidden="true">01</span><strong>实验记录</strong><small>留住每一次结果</small></div>
+          <div class="journey-step"><span class="journey-index" aria-hidden="true">02</span><strong>版本验证</strong><small>追溯想法的演进</small></div>
+          <div class="journey-step"><span class="journey-index" aria-hidden="true">03</span><strong>数据发现</strong><small>寻找新的研究线索</small></div>
+        </div>
+        <div class="login-capabilities"><span>Excel / CSV 导入</span><i aria-hidden="true"></i><span>多级版本管理</span><i aria-hidden="true"></i><span>Agent 辅助分析</span></div>
+        <a class="login-discover" href="#landingStory">了解工作方式 <span aria-hidden="true">↓</span></a>
+      </div>
+
+      <div class="login-entry" id="loginEntry">
+        <button id="openAuth" class="login-portrait" type="button" aria-label="打开登录或注册面板" aria-expanded="false" aria-controls="loginForm">
+          <span class="portrait-aura" aria-hidden="true"></span>
+          <img src="./assets/labpilot-neural-profile.png" alt="" />
+          <span class="portrait-caption"><small>LABPILOT · RESEARCH SPACE</small><strong>让想法，继续生长。</strong><span>进入实验空间 <i aria-hidden="true">↗</i></span></span>
+        </button>
+      <form id="loginForm" class="login-card" inert aria-hidden="true">
+        <button id="closeAuth" class="login-card-close" type="button" aria-label="关闭登录面板">×</button>
+        <div>
+          <p class="eyebrow">Welcome back</p>
+          <h2 id="authTitle">登录实验空间</h2>
+          <p class="muted" id="authHint">欢迎回来，继续你的实验与发现。</p>
+        </div>
+        <div class="auth-switch" role="tablist" aria-label="账号操作">
+          <button class="active" type="button" data-auth-mode="login">登录</button>
+          <button type="button" data-auth-mode="register">注册</button>
+        </div>
+        <label>
+          <span>用户名</span>
+          <input id="loginName" autocomplete="username" required />
+        </label>
+        <label class="register-only hidden">
+          <span>邮箱</span>
+          <input id="loginEmail" autocomplete="email" />
+        </label>
+        <label class="register-only hidden">
+          <span>所属团队</span>
+          <input id="loginOrg" autocomplete="organization" />
+        </label>
+        <label>
+          <span>密码</span>
+          <input id="loginPassword" type="password" autocomplete="current-password" required />
+        </label>
+        <button id="authSubmit" class="primary-button" type="submit">进入实验空间</button>
+        <p id="authStatus" class="auth-note" role="status">新用户请先注册账号。</p>
+      </form>
+      </div>
+      <section class="landing-story stage-0" id="landingStory" aria-label="从实验记录到研究结论的工作方式">
+        <div class="story-sticky">
+          <div class="story-visual" aria-hidden="true">
+            <canvas id="storyParticles" class="story-particles" width="600" height="500"></canvas>
+            <div class="story-chart-labels">
+              <span class="story-chart-heading">实验指标对比</span>
+              <span class="story-chart-row row-baseline">基线</span>
+              <span class="story-chart-row row-fusion">融合方案</span>
+              <span class="story-chart-row row-ablation">消融实验</span>
+            </div>
+            <div class="story-orbit"></div>
+            <div class="story-scatter" id="storyScatter"></div>
+            <svg class="story-links" viewBox="0 0 600 500"><path d="M125 168 Q225 110 300 245"/><path d="M200 340 Q235 255 300 245"/><path d="M300 245 Q390 145 475 155"/><path d="M300 245 Q415 280 462 355"/><path d="M475 155 Q490 255 462 355"/></svg>
+            <div class="story-node node-record"><span>01</span><strong>实验记录</strong></div>
+            <div class="story-node node-version"><span>02</span><strong>版本验证</strong></div>
+            <div class="story-node node-center"><img src="./assets/labpilot-logo.svg" alt="" /></div>
+            <div class="story-node node-compare"><span>03</span><strong>指标对比</strong></div>
+            <div class="story-node node-evidence"><span>04</span><strong>证据线索</strong></div>
+            <div class="story-result"><span>对比结果</span><strong>+3.2 <small>百分点</small></strong><i></i><i></i></div>
+            <div class="story-report"><span>RESEARCH NOTE</span><strong>下一轮验证计划</strong><p>补充多 seed 与鲁棒性实验<br />保留可复现的证据链</p></div>
+          </div>
+          <div class="story-copy">
+            <div class="story-step is-active"><span>01 · 收集</span><h2>零散结果，<br />先放在一起。</h2><p>表格、训练曲线与可视化样例，按实验归档，随时找回研究上下文。</p></div>
+            <div class="story-step"><span>02 · 组织</span><h2>每个改动，<br />都有来处。</h2><p>用验证版本串起主实验、消融与对照，看见想法如何一步步演进。</p></div>
+            <div class="story-step"><span>03 · 比较</span><h2>让差异，<br />成为清楚的证据。</h2><p>同一套指标下对比结果，识别提升、代价与仍需验证的问题。</p></div>
+            <div class="story-step"><span>04 · 推进</span><h2>从当前结论，<br />走向下一次实验。</h2><p>把发现整理为可执行计划，让报告里的每一句判断都有依据。</p><a href="#loginForm">进入实验空间 ↗</a></div>
+            <div class="story-progress" aria-hidden="true"><i class="active"></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </section>
+      <section class="landing-showcase" id="landingShowcase" aria-labelledby="showcaseTitle">
+        <div class="showcase-intro" data-reveal>
+          <p class="showcase-kicker">ONE RESEARCH WORKSPACE</p>
+          <h2 id="showcaseTitle">从零散结果，<br /><em>走向清晰的研究判断。</em></h2>
+          <p>把记录、版本、图表与分析放进同一条研究脉络。每一步都有迹可循。</p>
+        </div>
+        <div class="showcase-flow" aria-label="LabPilot 工作方式">
+          <article class="showcase-card" data-reveal>
+            <span class="showcase-index">01 / RECORD</span>
+            <div class="showcase-graphic graphic-record" aria-hidden="true">
+              <div class="record-head"><span>实验记录</span><span>V2 · 门控融合</span></div>
+              <div class="record-row"><span>主实验</span><i></i><strong>93.8%</strong></div>
+              <div class="record-row"><span>基线对照</span><i></i><strong>90.6%</strong></div>
+              <div class="record-row"><span>消融实验</span><i></i><strong>90.9%</strong></div>
+            </div>
+            <h3>让每次实验都能被找回</h3>
+            <p>整理结果、配置与版本，随时回到当时的研究上下文。</p>
+          </article>
+          <article class="showcase-card" data-reveal>
+            <span class="showcase-index">02 / COMPARE</span>
+            <div class="showcase-graphic graphic-compare" aria-hidden="true">
+              <span class="compare-axis">Accuracy</span>
+              <div class="compare-bar"><span>Baseline</span><i style="--bar-size: 67%"></i></div>
+              <div class="compare-bar"><span>Fusion</span><i style="--bar-size: 88%"></i></div>
+              <div class="compare-delta">+3.2 <small>百分点</small></div>
+            </div>
+            <h3>把差异变成可见的证据</h3>
+            <p>对照指标与实验条件，快速看清改进发生在哪里。</p>
+          </article>
+          <article class="showcase-card" data-reveal>
+            <span class="showcase-index">03 / DISCOVER</span>
+            <div class="showcase-graphic graphic-discover" aria-hidden="true">
+              <span class="discover-node node-a">结果</span><span class="discover-node node-b">线索</span><span class="discover-node node-c">验证</span>
+              <svg viewBox="0 0 300 130" preserveAspectRatio="none"><path d="M62 66 C110 16 170 18 205 65 S266 108 270 67" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 6"/></svg>
+            </div>
+            <h3>让下一步更有方向</h3>
+            <p>从异常和趋势提出问题，再回到实验中验证。</p>
+          </article>
+        </div>
+        <div class="showcase-outro" data-reveal><span>LABPILOT RESEARCH</span><strong>记录有序，验证有据。</strong><a href="#loginForm">进入实验空间 ↗</a></div>
+      </section>
+      <section class="landing-faq" aria-labelledby="faqTitle">
+        <div class="faq-intro" data-reveal><p class="showcase-kicker">BEFORE YOU BEGIN</p><h2 id="faqTitle">开始之前，<br />你可能想知道。</h2><p>关于体验和实验材料的几个常见问题。</p></div>
+        <div class="faq-list" data-reveal>
+          <details><summary><span>01</span>如何进入实验空间？<i aria-hidden="true">+</i></summary><p>点击首页图像或右上角「登录」。首次使用请注册账号，再用用户名和密码登录。</p></details>
+          <details><summary><span>02</span>可以整理哪些实验材料？<i aria-hidden="true">+</i></summary><p>可以按实验整理表格记录和图像材料，包括指标结果、训练曲线、混淆矩阵与可视化样例。</p></details>
+          <details><summary><span>03</span>实验数据会保存在哪里？<i aria-hidden="true">+</i></summary><p>实验记录保存在本机服务的账号空间，重新登录后可以继续整理。</p></details>
+        </div>
+      </section>
+      <footer class="login-footer"><span>LabPilot Research</span><span>记录有序 · 验证有据 · 发现有源</span></footer>
+    </section>
+
+    <div id="appShell" class="app-shell hidden">
+      <aside class="sidebar" aria-label="主导航">
+        <div class="brand">
+          <img class="brand-icon" src="./assets/labpilot-logo.svg" alt="" width="52" height="52" />
+          <div class="brand-copy">
+            <strong>LabPilot</strong>
+            <small>RESEARCH WORKSPACE</small>
+          </div>
+        </div>
+        <button id="mobileNavToggle" class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="mainNav">菜单 ☰</button>
+
+        <nav class="nav-list" id="mainNav">
+          <button class="nav-item active" data-target="project">实验项目</button>
+          <button class="nav-item" data-target="overview">工作台</button>
+          <button class="nav-item" data-target="runs">实验管理</button>
+          <button class="nav-item" data-target="discovery">数据发现</button>
+          <button class="nav-item" data-target="insight">实验洞察</button>
+          <button class="nav-item" data-target="evidence">证据链</button>
+          <button class="nav-item" data-target="report">报告草稿</button>
+        </nav>
+
+        <div class="workspace-card">
+          <span id="sidebarExperimentLabel">当前实验</span>
+          <strong id="sidebarExperimentName">轻量级多模态融合实验</strong>
+          <p id="sidebarExperimentMeta">8 条记录</p>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="pageEyebrow">Project Profile</p>
+            <h1 id="pageTitle">实验项目</h1>
+          </div>
+          <div class="top-actions">
+            <div class="user-menu-wrap" id="userMenuWrap">
+              <button id="userMenuTrigger" class="user-menu-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu" aria-label="打开用户菜单">
+                <span class="header-avatar" id="headerAvatar" aria-hidden="true">R</span>
+                <span class="header-username" id="currentUser">Researcher</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div id="userMenu" class="user-menu" role="menu" hidden>
+                <button id="profileMenuItem" type="button" role="menuitem">个人信息</button>
+                <button id="logoutButton" type="button" role="menuitem">退出登录</button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <section id="profile" class="view">
+          <div class="profile-hero">
+            <div class="profile-identity">
+              <div class="profile-avatar" id="userAvatar">R</div>
+              <div>
+                <p class="eyebrow">Personal Research Hub</p>
+                <h2 id="profileName">Researcher</h2>
+                <p id="profileRole">Research Group A · Deep Learning Workspace</p>
+              </div>
+            </div>
+            <div class="profile-actions">
+              <button class="secondary-button" data-target-shortcut="project">管理实验</button>
+              <button class="primary-button" data-target-shortcut="insight">运行 Agent</button>
+            </div>
+          </div>
+
+          <div class="profile-grid">
+            <section class="panel">
+              <div class="panel-heading profile-panel-heading">
+                <div><h2>账号资料</h2><p>管理你的展示名称与联系信息。</p></div>
+                <button id="editProfile" class="secondary-button" type="button">编辑资料</button>
+              </div>
+              <dl class="profile-details" id="profileDetails">
+                <div>
+                  <dt>用户名</dt>
+                  <dd id="profileUsername">Researcher</dd>
+                </div>
+                <div>
+                  <dt>邮箱</dt>
+                  <dd id="profileEmail">researcher@labpilot.demo</dd>
+                </div>
+                <div>
+                  <dt>所属团队</dt>
+                  <dd id="profileOrg">Research Group A</dd>
+                </div>
+                <div>
+                  <dt>最近登录</dt>
+                  <dd id="profileLastLogin">刚刚</dd>
+                </div>
+              </dl>
+              <form id="profileForm" class="profile-form" hidden>
+                <label for="profileNameInput">用户名
+                  <input id="profileNameInput" name="name" type="text" maxlength="40" autocomplete="name" required />
+                </label>
+                <label for="profileEmailInput">邮箱
+                  <input id="profileEmailInput" name="email" type="email" maxlength="120" autocomplete="email" required />
+                </label>
+                <label for="profileOrgInput">所属团队
+                  <input id="profileOrgInput" name="org" type="text" maxlength="80" autocomplete="organization" required />
+                </label>
+                <div class="profile-form-actions">
+                  <button class="primary-button" type="submit">保存资料</button>
+                  <button id="cancelProfileEdit" class="secondary-button" type="button">取消</button>
+                </div>
+              </form>
+              <p id="profileSaveStatus" class="profile-save-status" role="status" aria-live="polite"></p>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>工作区概览</h2>
+                  <p>每一条记录，都是后续分析的起点。</p>
+                </div>
+              </div>
+              <div class="profile-stats">
+                <div>
+                  <span>实验项目</span>
+                  <strong id="profileProjectCount">2</strong>
+                </div>
+                <div>
+                  <span>实验记录</span>
+                  <strong id="profileRunTotal">8</strong>
+                </div>
+                <div>
+                  <span>报告草稿</span>
+                  <strong id="profileReportCount">1</strong>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel wide">
+              <div class="panel-heading">
+                <div>
+                  <h2>研究提示</h2>
+                  <p>为下一轮验证准备好数据。</p>
+                </div>
+              </div>
+              <div id="profileActivity" class="activity-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="overview" class="view">
+          <div class="overview-baseline"><label>对照基线 <select id="baselineSelect" aria-label="选择当前实验的对照基线"></select></label><span id="baselineHelp" role="status"></span></div>
+          <div class="metrics-grid">
+            <article class="metric">
+              <span>实验记录</span>
+              <strong id="runCount">8</strong>
+              <small>覆盖主实验与消融实验</small>
+            </article>
+            <article class="metric">
+              <span>最佳 Accuracy</span>
+              <strong id="bestAcc">93.8%</strong>
+              <small id="bestModel">Proposed-Fusion</small>
+            </article>
+            <article class="metric">
+              <span>可比提升</span>
+              <strong id="mainGain">—</strong>
+              <small id="mainGainNote">先选择对照基线</small>
+            </article>
+            <article class="metric">
+              <span>待补充项</span>
+              <strong id="pendingCount">—</strong>
+              <small>根据当前记录计算</small>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="panel wide">
+              <div class="panel-heading">
+                <div>
+                  <h2>指标对比</h2>
+                  <p>一键生成可用于论文、组会和答辩的指标对比图。</p>
+                </div>
+                <button id="downloadChart" class="secondary-button">下载图片</button>
+              </div>
+              <div class="chart-toolbar" aria-label="指标出图设置">
+                <label>
+                  <span>指标</span>
+                  <select id="metricSelect" aria-label="选择指标">
+                    <option value="accuracy">Accuracy</option>
+                    <option value="f1">F1</option>
+                    <option value="loss">Loss</option>
+                    <option value="params">Params</option>
+                  </select>
+                </label>
+                <label>
+                  <span>图表</span>
+                  <select id="chartType">
+                    <option value="bar">柱状图</option>
+                    <option value="horizontal">横向条形</option>
+                    <option value="radar">雷达图</option>
+                  </select>
+                </label>
+                <label>
+                  <span>风格</span>
+                  <select id="chartTheme">
+                    <option value="paper">论文简洁</option>
+                    <option value="teal">青绿科技</option>
+                    <option value="gold">暖金高级</option>
+                    <option value="mono">灰阶打印</option>
+                  </select>
+                </label>
+                <label>
+                  <span>排序</span>
+                  <select id="chartSort">
+                    <option value="best">最佳优先</option>
+                    <option value="original">原始顺序</option>
+                    <option value="group">按实验分组</option>
+                  </select>
+                </label>
+                <label class="toggle-field">
+                  <input id="chartLabels" type="checkbox" checked />
+                  <span>显示数值</span>
+                </label>
+              </div>
+              <canvas id="barChart" width="900" height="320"></canvas>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>训练曲线</h2>
+                  <p>展示当前实验归档的真实图像材料。</p>
+                </div>
+              </div>
+              <canvas id="lineChart" width="480" height="320"></canvas>
+              <div id="lineChartState" class="line-chart-state"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>下一步</h2>
+                  <p>根据当前记录列出可执行的证据缺口。</p>
+                </div>
+              </div>
+              <ul id="quickInsights" class="insight-list"></ul>
+            </section>
+          </div>
+        </section>
+
+        <section id="project" class="view active">
+          <section class="panel experiment-list-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>我的实验</h2>
+                <p>用户可以按研究方向自由添加多个实验，每个实验独立维护记录、图表和报告。</p>
+              </div>
+              <button id="addExperiment" class="primary-button">添加实验</button>
+            </div>
+            <input id="experimentSearch" class="list-search" placeholder="搜索实验名称或数据集…" aria-label="搜索实验" />
+            <div id="experimentList" class="experiment-list"></div>
+            <p id="experimentActionStatus" class="help-text" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <h2>当前实验信息</h2>
+                <p>当前实验下可继续管理主实验、消融实验和稳定性实验。</p>
+              </div>
+              <button id="saveProject" class="primary-button">保存项目</button>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                <span>实验名称</span>
+                <input id="experimentName" value="轻量级多模态融合实验" />
+              </label>
+              <label>
+                <span>论文标题</span>
+                <input id="paperTitle" value="Lightweight Multimodal Fusion Network for Remote Sensing Image Classification" />
+              </label>
+              <label>
+                <span>研究方向</span>
+                <select id="taskType">
+                  <option>Computer Vision</option>
+                  <option>Multimodal Learning</option>
+                  <option>Natural Language Processing</option>
+                  <option>Time Series</option>
+                </select>
+              </label>
+              <label>
+                <span>数据集</span>
+                <input id="dataset" value="AID Remote Sensing Dataset" />
+              </label>
+              <label>
+                <span>评价指标</span>
+                <input id="metrics" value="Accuracy, F1, Params, FLOPs" />
+              </label>
+              <label>
+                <span>实验负责人</span>
+                <input id="owner" value="Research Group A" />
+              </label>
+              <label class="full">
+                <span>Idea 简介</span>
+                <textarea id="idea" rows="5">设计一种轻量级多模态融合模块，将遥感 RGB 图像特征与文本先验信息结合，在保持较低参数量的同时提升场景分类准确率。</textarea>
+              </label>
+            </div>
+          </section>
+        </section>
+
+        <section id="runs" class="view">
+          <section class="panel">
+            <div class="material-tabs" role="tablist" aria-label="实验材料类型">
+              <button id="recordsTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="recordManagement">表格记录</button>
+              <button id="imagesTab" type="button" role="tab" aria-selected="false" aria-controls="imageManagement">图像材料 <span id="imageCountBadge">0</span></button>
+            </div>
+            <div id="recordManagement" role="tabpanel" aria-labelledby="recordsTab">
+
+            <div class="management-toolbar">
+              <div class="toolbar-actions">
+                <button id="openImport" class="primary-button">导入 / 自动同步</button>
+                <button id="addVersion" class="secondary-button">新建验证版本</button>
+                <button id="manageMetrics" class="secondary-button">管理指标</button>
+                <button id="exportRuns" class="secondary-button">导出数据</button>
+                <button id="toggleTypes" class="secondary-button" aria-expanded="false">管理类型</button>
+                <button id="resetData" class="secondary-button">恢复示例</button>
+              </div>
+            </div>
+            <details id="typeEditor" class="management-details">
+              <summary>实验类型设置</summary>
+              <p class="help-text">例如：消融实验 / 模块消融 / 注意力模块。每个实验独立维护类型。</p>
+              <form id="addTypeForm" class="inline-form">
+                <label>上级类型<select id="typeParent"></select></label>
+                <label>新类型名称<input id="typeName" maxlength="60" placeholder="例如：模块消融" required /></label>
+                <button class="secondary-button" type="submit">添加类型</button>
+              </form>
+              <div id="typeRows"></div>
+            </details>
+            <div id="managementStatus" class="help-text" role="status" aria-live="polite"></div>
+            <div class="records-layout">
+              <aside class="record-navigation">
+                <div class="record-nav-heading">Idea 验证版本</div>
+                <nav id="versionTree" class="version-tree" aria-label="Idea 验证版本"></nav>
+                <label class="check-label version-descendants"><input id="includeVersionChildren" type="checkbox" /> 包含后续分支</label>
+                <div class="record-nav-heading">实验类型</div>
+                <nav id="typeTree" class="type-tree" aria-label="实验类型"></nav>
+              </aside>
+              <div class="records-content">
+                <div id="versionContext" class="version-context"></div>
+                <div class="record-toolbar">
+                  <input id="runSearch" placeholder="搜索实验、模型或备注…" aria-label="搜索实验记录" />
+                  <span id="visibleRunCount" class="help-text"></span>
+                  <select id="moveType" aria-label="将选中记录归类"></select>
+                  <button id="moveRuns" class="secondary-button">归类选中项</button>
+                  <button id="compareRuns" class="secondary-button">对比选中项</button>
+                </div>
+                <div class="version-move-toolbar"><select id="moveVersion" aria-label="将选中记录移至版本"></select><button id="moveRunsVersion" class="text-button">将选中记录移至版本</button></div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th><input id="selectAllRuns" type="checkbox" aria-label="选择当前筛选的全部记录" /></th>
+                    <th>实验名称</th>
+                    <th>验证版本</th>
+                    <th>分组</th>
+                    <th>模型</th>
+                    <th>LR</th>
+                    <th>Batch</th>
+                    <th>Seed</th>
+                    <th class="run-metric-header">Accuracy</th>
+                    <th class="run-metric-header">F1</th>
+                    <th class="run-metric-header">Loss</th>
+                    <th>备注</th>
+                  </tr>
+                </thead>
+                <tbody id="runsBody"></tbody>
+              </table>
+            </div>
+              </div>
+            </div>
+            </div>
+            <div id="imageManagement" class="image-management" role="tabpanel" aria-labelledby="imagesTab" hidden>
+              <div class="image-management-head">
+                <div><h3>图像材料</h3><p>归档训练曲线、混淆矩阵和可视化样例。材料只属于当前实验。</p></div>
+                <div class="image-management-controls">
+                  <label class="file-button"><input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple />添加图像</label>
+                </div>
+              </div>
+              <p id="imageManagementStatus" class="help-text" role="status" aria-live="polite"></p>
+              <div id="imageGallery" class="image-gallery"></div>
+            </div>
+          </section>
+        </section>
+
+        <section id="discovery" class="view">
+          <section class="panel discovery-heading">
+            <div class="panel-heading"><div><h2>从实验现象到研究线索</h2></div><div class="toolbar-actions"><button id="discoveryDemo" class="secondary-button">查看示例</button><button id="refreshDiscovery" class="primary-button">重新分析</button></div></div>
+            <div class="management-toolbar"><span id="discoverySummary" class="help-text" role="status"></span></div>
+          </section>
+          <div class="discovery-layout">
+            <aside class="panel discovery-filters">
+              <div class="discovery-filter-head"><h3>分析范围</h3><span>选择要检查的记录</span></div>
+              <div class="discovery-filter-grid">
+                <label><span>实验类型</span><select id="discoveryGroup"></select></label>
+                <label><span>验证版本</span><select id="discoveryVersion"></select></label>
+                <label><span>数据集</span><select id="discoveryDataset"></select></label>
+                <label><span>搜索实验或模型</span><input id="discoverySearch" placeholder="名称、模型、干预因素" /></label>
+                <label class="check-label discovery-baseline-toggle"><input id="includeBaselines" type="checkbox" checked /> 包含指定对照基线</label>
+              </div>
+              <details class="discovery-advanced"><summary>高级发现规则 · 指标与阈值</summary>
+              <div class="discovery-filter-grid">
+                <label><span>分析指标</span><select id="discoveryMetric"><option value="accuracy">Accuracy ↑</option><option value="f1">F1 ↑</option><option value="loss">Loss ↓</option></select></label>
+                <label><span>消融改善阈值</span><input id="discoveryDelta" type="number" min="0" step="0.1" value="0.5" /></label>
+                <label><span>允许的性能下降</span><input id="discoveryTolerance" type="number" min="0" step="0.1" value="0.3" /></label>
+                <label><span>稳定性标准差阈值</span><input id="discoveryVariability" type="number" min="0" step="0.1" value="1" /></label>
+                <label><span>成本指标（至少减少 20%）</span><select id="discoveryCost"><option value="params">参数量（M）</option><option value="latency">延迟（ms）</option><option value="flops">计算量（GFLOPs）</option></select></label>
+              </div>
+              </details>
+              <div class="discovery-filter-footer">
+                <p id="discoveryUnits" class="help-text">Accuracy / F1 的阈值单位为百分点。稳定性至少需要 3 个不同 seed。</p>
+                <button id="editDiscoveryRecord" class="secondary-button">补充实验设置</button>
+              </div>
+            </aside>
+            <section class="discovery-main">
+              <div id="discoveryWarnings" class="discovery-warnings" role="status"></div>
+              <section class="panel"><div class="panel-heading"><div><h2>数据视图</h2><p id="discoveryPlotCaption">点击发现卡片，查看对应实验。</p></div></div><div id="discoveryPlot" class="discovery-plot"></div></section>
+              <section class="panel"><div class="panel-heading"><div><h2 id="discoveryEvidenceTitle">原始证据</h2><p id="discoveryEvidenceNote">选择线索后，展示参与计算的记录和可比设置。</p></div></div><div id="discoveryEvidence" class="table-wrap"></div><div id="discoveryExplanation" class="discovery-explanation"></div></section>
+            </section>
+            <aside class="discovery-findings">
+              <div class="discovery-tabs" role="group" aria-label="线索列表"><button id="showNewFindings" class="active">自动发现</button><button id="showSavedFindings">研究线索</button></div>
+              <select id="discoveryKind" aria-label="发现方向"><option value="all">全部方向</option><option value="ablation">消融反常</option><option value="efficiency">性能与效率</option><option value="stability">种子稳定性</option></select>
+              <div id="discoveryCards"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="insight" class="view">
+          <div class="agent-layout">
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Research Agent</h2>
+                  <p>选择一个科研任务，结合指标表、图像材料和论文 idea 输出可执行结论。</p>
+                </div>
+                <button id="runInsight" class="primary-button">运行 Agent</button>
+              </div>
+              <div class="agent-mode-grid" id="agentModeGrid" aria-label="Agent 任务类型">
+                <button class="agent-mode active" data-agent-mode="review">
+                  <strong>实验复盘</strong>
+                  <span>判断结果是否支撑 idea</span>
+                </button>
+                <button class="agent-mode" data-agent-mode="reviewer">
+                  <strong>审稿人模拟</strong>
+                  <span>提前暴露评审质疑点</span>
+                </button>
+                <button class="agent-mode" data-agent-mode="roadmap">
+                  <strong>实验路线</strong>
+                  <span>生成主实验与消融树</span>
+                </button>
+                <button class="agent-mode" data-agent-mode="evidence">
+                  <strong>证据链</strong>
+                  <span>把结果映射到论文 claim</span>
+                </button>
+              </div>
+              <label class="question-box">
+                <span>自定义任务目标</span>
+                <textarea id="agentQuestion" rows="4">当前实验结果是否足以支撑论文 idea？下一轮实验应该补哪些对比和消融？</textarea>
+              </label>
+              <div id="insightFocus" class="insight-focus" hidden></div>
+              <div class="agent-config">
+                <label>
+                  <span>分析深度</span>
+                  <select id="agentDepth">
+                    <option value="快速判断">快速判断</option>
+                    <option value="标准分析" selected>标准分析</option>
+                    <option value="深度复盘">深度复盘</option>
+                  </select>
+                </label>
+                <label>
+                  <span>输出形式</span>
+                  <select id="agentFormat">
+                    <option value="结构化卡片" selected>结构化卡片</option>
+                    <option value="论文实验段落">论文实验段落</option>
+                    <option value="下一轮实验清单">下一轮实验清单</option>
+                    <option value="答辩问答">答辩问答</option>
+                  </select>
+                </label>
+                <label>
+                  <span>关注指标</span>
+                  <input id="agentMetrics" value="Accuracy, F1, Params, FLOPs, latency" />
+                </label>
+                <label>
+                  <span>实验阶段</span>
+                  <select id="agentStage">
+                    <option value="开题探索">开题探索</option>
+                    <option value="实验补强" selected>实验补强</option>
+                    <option value="论文撰写">论文撰写</option>
+                    <option value="答辩准备">答辩准备</option>
+                  </select>
+                </label>
+              </div>
+              <div class="agent-toggles" aria-label="Agent 输出偏好">
+                <label><input id="agentUseImages" type="checkbox" checked /> 结合图像结果</label>
+                <label><input id="agentStrictEvidence" type="checkbox" checked /> 标注证据不足</label>
+                <label><input id="agentActionable" type="checkbox" checked /> 输出可执行实验</label>
+              </div>
+              <div class="image-preview" id="imagePreview">
+                <div>
+                  <strong>当前实验暂无图像材料</strong>
+                  <span>在实验管理中添加训练曲线、混淆矩阵或样例。</span>
+                </div>
+              </div>
+              <button id="manageInsightImages" class="secondary-button" type="button">管理图像材料</button>
+            </section>
+
+            <section class="panel agent-result">
+              <div class="panel-heading">
+                <div>
+                  <h2>分析结果</h2>
+                  <p>面向研究复盘和报告撰写的结构化输出。</p>
+                </div>
+              </div>
+              <div id="insightStatus" class="status-note">点击“生成洞察”后，结果会显示在这里。</div>
+              <div id="agentOutput" class="agent-output"></div>
+              <details class="analysis-history-panel"><summary>历史分析 <span id="analysisHistoryCount">0</span></summary><div id="analysisHistoryList"></div><div id="analysisHistoryDetail" hidden></div></details>
+            </section>
+          </div>
+        </section>
+
+        <section id="evidence" class="view">
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <h2>论文证据链矩阵</h2>
+                <p>把论文主张和当前实验材料绑定，判断哪些结论能写、哪些还缺实验。</p>
+              </div>
+              <button id="syncEvidenceTasks" class="primary-button">生成补实验任务</button>
+            </div>
+            <div id="claimMatrix" class="claim-matrix"></div>
+          </section>
+
+          <div class="evidence-grid">
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>证据覆盖</h2>
+                  <p>逐项显示当前主张的核验状态。</p>
+                </div>
+              </div>
+              <div id="riskRadar" class="risk-radar"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>补实验任务</h2>
+                  <p>Agent 将证据缺口转化为下一轮可执行实验。</p>
+                </div>
+              </div>
+              <div id="experimentTasks" class="task-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="report" class="view">
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <h2>报告草稿</h2>
+                <p>将实验设置、主结果、消融分析和后续计划整理为文档。</p>
+              </div>
+              <div class="report-actions">
+                <button id="generateReport" class="primary-button">生成报告</button>
+                <button id="downloadMarkdown" class="secondary-button">下载 Markdown</button>
+                <button id="printReport" class="secondary-button">保存 PDF</button>
+              </div>
+            </div>
+            <div id="reportStatus" class="report-status">
+              <strong>报告包尚未生成</strong>
+              <span>点击“生成报告”后，会自动汇总实验表、Agent 洞察、证据链和补实验计划。</span>
+            </div>
+            <div id="reportPreview" class="report-preview" aria-label="报告阅读预览"></div>
+            <details class="report-editor"><summary>编辑 Markdown 原文</summary><textarea id="reportText" class="report-text" spellcheck="false"></textarea></details>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="deleteExperimentDialog" class="import-dialog delete-experiment-dialog" aria-labelledby="deleteExperimentTitle">
+      <h2 id="deleteExperimentTitle">删除实验</h2>
+      <p id="deleteExperimentDescription"></p>
+      <p id="deleteExperimentHint" class="help-text"></p>
+      <div class="delete-experiment-actions">
+        <button id="cancelDeleteExperiment" class="secondary-button" type="button">取消</button>
+        <button id="confirmDeleteExperiment" class="primary-button danger-button" type="button">确认删除</button>
+      </div>
+    </dialog>
+    <dialog id="metricsDialog" class="import-dialog">
+      <div class="panel-heading"><div><h2>实验指标</h2><p>基础字段用于归档；指标按当前 idea 自定义，并在各版本中保持一致。</p></div><button id="closeMetricsDialog" class="secondary-button">关闭</button></div>
+      <div id="metricDefinitionsList"></div>
+      <form id="metricDefinitionForm" class="metric-definition-form">
+        <label><span>指标名称</span><input id="metricDefinitionName" maxlength="60" required placeholder="例如 mIoU、AUC、显存占用" /></label>
+        <label><span>单位（可空）</span><input id="metricDefinitionUnit" maxlength="24" placeholder="%、MB、ms…" /></label>
+        <label><span>方向</span><select id="metricDefinitionDirection"><option value="1">越大越好 ↑</option><option value="-1">越小越好 ↓</option></select></label>
+        <label><span>用途</span><select id="metricDefinitionRole"><option value="performance">性能指标</option><option value="cost">成本指标</option></select></label>
+        <button class="primary-button" type="submit">保存指标</button><button id="cancelMetricEdit" class="text-button" type="button">清空</button>
+      </form><p id="metricDefinitionStatus" class="help-text" role="status">修改单位只更新标签，不自动换算历史数值；请保持同一指标的单位一致。</p>
+    </dialog>
+    <dialog id="versionDialog" class="import-dialog version-dialog">
+      <div class="panel-heading"><div><h2 id="versionDialogTitle">新建验证版本</h2><p>记录本轮为什么改、改了什么，以及实验是否支持这轮假设。</p></div><button id="closeVersionDialog" class="secondary-button" type="button">关闭</button></div>
+      <form id="versionForm"><div class="form-grid">
+        <label><span>版本名称</span><input id="versionName" maxlength="80" required placeholder="例如 V2 · 引入门控融合" /></label>
+        <label><span>基于哪个版本继续验证</span><select id="versionParent"></select></label>
+        <label class="full"><span>本轮验证目标 / 假设</span><textarea id="versionGoal" rows="3" placeholder="这一轮希望验证什么？"></textarea></label>
+        <label class="full"><span>相对上一版本的改动</span><textarea id="versionChanges" rows="3" placeholder="改了哪个模块、策略或实验设置？"></textarea></label>
+        <label><span>验证进展</span><select id="versionStatus"><option>待验证</option><option>验证中</option><option>已有结果</option><option>暂时搁置</option></select></label>
+        <label class="full"><span>本轮结论 / 下一轮方向</span><textarea id="versionConclusion" rows="3" placeholder="结果支持或否定了什么？接下来准备如何调整？"></textarea></label>
+      </div><p id="versionFormStatus" class="help-text" role="status"></p><button class="primary-button" type="submit">保存版本</button></form>
+    </dialog>
+    <dialog id="discoveryRecordDialog" class="import-dialog">
+      <div class="panel-heading"><div><h2>补充实验设置</h2><p>明确对照关系与可比条件，减少把不同设置的结果误认为研究发现。</p></div><button id="closeDiscoveryRecord" class="secondary-button" type="button">关闭</button></div>
+      <label><span>选择记录</span><select id="discoveryRecordSelect"></select></label>
+      <form id="discoveryRecordForm"><div id="discoveryRecordFields" class="form-grid"></div><p id="discoveryRecordStatus" class="help-text" role="status"></p><button class="primary-button" type="submit">保存设置并重新分析</button></form>
+    </dialog>
+    <dialog id="runDetailDialog" class="import-dialog research-dialog" aria-labelledby="runDetailTitle">
+      <div class="panel-heading"><div><p class="eyebrow">RUN RECORD</p><h2 id="runDetailTitle">实验记录</h2></div><button id="closeRunDetail" class="secondary-button" type="button">关闭</button></div>
+      <div id="runDetailBody"></div>
+    </dialog>
+    <dialog id="runCompareDialog" class="import-dialog research-dialog" aria-labelledby="runCompareTitle">
+      <div class="panel-heading"><div><p class="eyebrow">SIDE BY SIDE</p><h2 id="runCompareTitle">实验对照</h2></div><button id="closeRunCompare" class="secondary-button" type="button">关闭</button></div>
+      <div id="runCompareBody"></div>
+    </dialog>
+    <dialog id="importDialog" class="import-dialog">
+      <div class="panel-heading import-dialog-heading"><div><h2>导入实验数据</h2><p>选择文件或数据源，检查内容后再写入当前实验。</p></div><button id="closeImport" class="secondary-button" type="button" aria-label="关闭导入窗口">关闭</button></div>
+      <div class="import-source-grid">
+        <section class="import-source import-source-local">
+          <div class="import-source-heading"><span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>上传本地表格</h3><p>从电脑选择已有的实验结果</p></div></div>
+          <label id="importDropzone" class="import-dropzone" for="tableFile">
+            <input id="tableFile" type="file" accept=".xlsx,.xls,.csv,.tsv,.json" aria-label="选择实验表格" />
+            <strong>选择文件</strong>
+            <span id="importFileName">或将文件拖到这里</span>
+            <small>Excel · CSV · TSV · JSON　｜　不超过 5 MB</small>
+          </label>
+          <div class="import-source-bottom"><span>多工作表文件可在下一步选择工作表</span><button id="downloadTemplate" class="text-button" type="button">下载 CSV 模板</button></div>
+        </section>
+        <section class="import-source import-source-sync">
+          <div class="import-source-heading"><span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M20 7a8 8 0 0 0-13.7-2M4 4v4h4M4 17a8 8 0 0 0 13.7 2M20 20v-4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>从数据源读取</h3><p>使用已连接的本机或远端结果文件</p></div></div>
+          <label class="import-sync-select"><span>选择数据源</span><select id="syncSource" aria-label="选择同步源"></select></label>
+          <div class="import-sync-actions"><button id="readSource" class="secondary-button" type="button">读取并预览</button><button id="refreshSources" class="text-button" type="button">刷新列表</button></div>
+          <p id="syncSourceStatus" class="import-sync-status" role="status">正在查找数据源…</p>
+          <details class="import-sync-help"><summary>如何添加数据源</summary><p>请按项目使用说明配置本机文件或 SSH 服务器。首次读取后可预览字段，再选择是否自动同步。</p></details>
+        </section>
+      </div>
+      <div id="importStatus" class="import-status" role="status" aria-live="polite">选择一种方式开始预览。</div>
+      <label id="excelSheetControl" class="hidden"><span>选择工作表</span><select id="excelSheet" aria-label="选择 Excel 工作表"></select></label>
+      <div id="importPreview" class="hidden">
+        <details open><summary>字段映射</summary><div id="columnMapping" class="mapping-grid"></div></details>
+        <details id="customMetricImport" open><summary>自定义指标</summary><p class="help-text">勾选需要参与分析的列，确认单位与优劣方向。其他未映射列会保留为附加字段，不会丢弃。</p><div id="customMetricMapping"></div><button id="addImportMetric" class="text-button">添加指标映射</button></details>
+        <div class="import-options">
+          <label>写入方式<select id="importMode"><option value="merge">合并更新（同版本相同 ID 更新）</option><option value="replace">替换当前 idea 全部版本记录</option></select></label>
+          <label>实验类型<select id="importGroup"></select></label>
+          <label>导入版本<select id="importVersion"></select></label>
+          <label class="check-label"><input id="fractionMetrics" type="checkbox" /> Accuracy / F1 的小数转为百分数</label>
+        </div>
+        <p class="help-text">记录按版本隔离；无 ID 时按版本、实验名、模型、类型、LR、Batch、Seed 匹配。缺失指标显示为「—」。文件中的 version 可写为「V1/V2 门控融合」。</p>
+        <div id="importTable" class="table-wrap"></div>
+        <div class="import-footer">
+          <label class="check-label"><input id="enableAutoSync" type="checkbox" /> 确认后每 30 秒自动合并同步（页面打开期间）</label>
+          <button id="confirmImport" class="primary-button">确认导入</button>
+        </div>
+      </div>
+    </dialog>
+    <script src="./vendor/xlsx.full.min.js?v=0.20.3"></script>
+    <script src="./excel-import.js?v=20261021"></script>
+    <script src="./metric-schema.js?v=20261022"></script>
+    <script src="./experiment-data.js?v=20261103-provenance"></script>
+    <script src="./research-review.js?v=20261103-provenance"></script>
+    <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
+    <script src="./discovery-markdown.js?v=20261102-report-preview"></script>
+    <script src="./experiment-versions.js?v=20261022"></script>
+    <script src="./app.js?v=20261103-no-legacy"></script>
+    <script src="./experiment-management.js?v=20261103-no-legacy"></script>
+    <script src="./version-management.js?v=20261022"></script>
+    <script src="./metric-management.js?v=20261022"></script>
+    <script src="./discovery-engine.js?v=20261022-metrics"></script>
+    <script src="./data-discovery.js?v=20261103-discovery"></script>
+    <script src="./research-workspace.js?v=20261102-evidence-report"></script>
+    <script src="./landing.js?v=20261102-page-snap"></script>
+    <script src="./story-particles.js?v=20261102-chart-labels"></script>
+  </body>
+</html>

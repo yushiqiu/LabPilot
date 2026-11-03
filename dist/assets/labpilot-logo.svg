@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LabPilot 研究员与实验电脑图标">
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#e5c18a"/>
+  <path d="M13 54v-9c0-6 5-10 11-10h5c5 0 9 3 11 8l2 11H13Z" fill="#fffdf8" stroke="#18202d" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="m22 36 5 7 5-7" fill="none" stroke="#18202d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="27" cy="25" r="10" fill="#fffdf8" stroke="#18202d" stroke-width="2"/>
+  <path d="M17 25c-2-8 2-15 10-15 8 0 13 5 11 14-2-1-4-3-5-6-5 4-10 5-16 5v2Z" fill="#18202d"/>
+  <circle cx="24" cy="27" r="1.15" fill="#18202d"/>
+  <circle cx="31" cy="27" r="1.15" fill="#18202d"/>
+  <path d="M25 31c1.5 1.4 3.5 1.4 5 0" fill="none" stroke="#18202d" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M35 35h20a2 2 0 0 1 2 2v15H33l2-17Z" fill="#18202d"/>
+  <path d="M38 38h16v11H36.5L38 38Z" fill="#fffdf8"/>
+  <path d="m39 46 4-4 3 2 5-4" fill="none" stroke="#287f78" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="39" cy="46" r="1.5" fill="#287f78"/>
+  <circle cx="46" cy="44" r="1.5" fill="#287f78"/>
+  <circle cx="51" cy="40" r="1.5" fill="#287f78"/>
+  <path d="M31 52h28l-2 3H29l2-3Z" fill="#18202d" stroke="#18202d" stroke-linejoin="round"/>
+</svg>

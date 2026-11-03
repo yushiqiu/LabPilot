@@ -1,0 +1,98 @@
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { promisify } = require("node:util");
+const { DatabaseSync } = require("node:sqlite");
+
+const scrypt = promisify(crypto.scrypt);
+const SESSION_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite")) {
+  if (filename !== ":memory:") fs.mkdirSync(path.dirname(filename), { recursive: true });
+  const db = new DatabaseSync(filename);
+  db.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, email TEXT NOT NULL, org TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS workspaces (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, revision INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS analyses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, experiment_id TEXT NOT NULL, created_at TEXT NOT NULL, source TEXT NOT NULL, mode TEXT NOT NULL, scope TEXT NOT NULL, question TEXT NOT NULL, model TEXT NOT NULL, record_refs TEXT NOT NULL, image_refs TEXT NOT NULL, record_digest TEXT NOT NULL, answer TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '待核验');
+    CREATE INDEX IF NOT EXISTS analyses_user_project ON analyses(user_id, experiment_id, created_at DESC);
+  `);
+  const publicUser = user => user ? ({ id: user.id, username: user.username, email: user.email, org: user.org }) : null;
+  async function hashPassword(password, salt) { return (await scrypt(password, salt, 64)).toString("hex"); }
+  function tokenHash(token) { return crypto.createHash("sha256").update(token).digest("hex"); }
+  function createSession(userId) {
+    const token = crypto.randomBytes(32).toString("base64url");
+    db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").run(tokenHash(token), userId, Date.now() + SESSION_AGE);
+    return token;
+  }
+  async function register({ username, password, email, org }) {
+    username = String(username || "").trim(); email = String(email || "").trim(); org = String(org || "").trim();
+    if (username.length < 3 || username.length > 40 || /[\x00-\x1f]/.test(username)) throw Object.assign(new Error("用户名需为 3–40 个字符。"), { status: 400 });
+    if (typeof password !== "string" || password.length < 8 || password.length > 128) throw Object.assign(new Error("密码需为 8–128 个字符。"), { status: 400 });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) throw Object.assign(new Error("请填写有效邮箱。"), { status: 400 });
+    if (!org || org.length > 80) throw Object.assign(new Error("请填写所属团队。"), { status: 400 });
+    if (db.prepare("SELECT id FROM users WHERE username=?").get(username)) throw Object.assign(new Error("用户名已存在，请直接登录。"), { status: 409 });
+    const id = crypto.randomUUID(), salt = crypto.randomBytes(16).toString("hex");
+    const hash = await hashPassword(password, salt);
+    try { db.prepare("INSERT INTO users(id,username,email,org,salt,password_hash,created_at) VALUES(?,?,?,?,?,?,?)").run(id, username, email, org, salt, hash, new Date().toISOString()); }
+    catch (error) { if (error.code?.startsWith("ERR_SQLITE_CONSTRAINT")) throw Object.assign(new Error("用户名已存在，请直接登录。"), { status: 409 }); throw error; }
+    return { user: publicUser(db.prepare("SELECT * FROM users WHERE id=?").get(id)), token: createSession(id) };
+  }
+  async function login({ username, password }) {
+    const user = db.prepare("SELECT * FROM users WHERE username=?").get(String(username || "").trim());
+    const calculated = await hashPassword(String(password || ""), user?.salt || "00000000000000000000000000000000");
+    const expected = Buffer.from(user?.password_hash || "0".repeat(128), "hex");
+    if (!user || !crypto.timingSafeEqual(Buffer.from(calculated, "hex"), expected)) throw Object.assign(new Error("用户名或密码错误。"), { status: 401 });
+    return { user: publicUser(user), token: createSession(user.id) };
+  }
+  function userForToken(token) {
+    if (!token) return null;
+    const row = db.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").get(tokenHash(token), Date.now());
+    return publicUser(row);
+  }
+  function logout(token) { if (token) db.prepare("DELETE FROM sessions WHERE token_hash=?").run(tokenHash(token)); }
+  function getWorkspace(userId) {
+    const row = db.prepare("SELECT revision,body,updated_at FROM workspaces WHERE user_id=?").get(userId);
+    return row ? { revision: row.revision, workspace: JSON.parse(row.body), updatedAt: row.updated_at } : { revision: 0, workspace: null, updatedAt: null };
+  }
+  function saveWorkspace(userId, revision, workspace) {
+    if (!workspace || !Array.isArray(workspace.experiments) || !workspace.experiments.every(item => typeof item.id === "string" && Array.isArray(item.runs))) throw Object.assign(new Error("实验数据格式无效。"), { status: 400 });
+    const body = JSON.stringify(workspace);
+    if (body.length > 8_000_000) throw Object.assign(new Error("实验空间已超过 8 MB，请减少图片或导出归档。"), { status: 413 });
+    const current = getWorkspace(userId);
+    if (Number(revision) !== current.revision) throw Object.assign(new Error("实验空间已在其他页面更新，请刷新后再编辑。"), { status: 409 });
+    const next = current.revision + 1, now = new Date().toISOString();
+    db.prepare("INSERT INTO workspaces(user_id,revision,body,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated_at=excluded.updated_at").run(userId, next, body, now);
+    return { revision: next, updatedAt: now };
+  }
+  function updateProfile(userId, { username, email, org }) {
+    const existing = db.prepare("SELECT * FROM users WHERE id=?").get(userId);
+    if (!existing) throw Object.assign(new Error("账号不存在。"), { status: 404 });
+    username = String(username || "").trim(); email = String(email || "").trim(); org = String(org || "").trim();
+    if (username.length < 3 || username.length > 40 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !org || org.length > 80) throw Object.assign(new Error("请检查用户名、邮箱和团队信息。"), { status: 400 });
+    try { db.prepare("UPDATE users SET username=?,email=?,org=? WHERE id=?").run(username,email,org,userId); }
+    catch (error) { if (error.code?.startsWith("ERR_SQLITE_CONSTRAINT")) throw Object.assign(new Error("用户名已存在。"), { status: 409 }); throw error; }
+    return publicUser(db.prepare("SELECT * FROM users WHERE id=?").get(userId));
+  }
+  function addAnalysis(userId, item) {
+    const id = crypto.randomUUID(), now = new Date().toISOString();
+    const row = { id, experimentId: String(item.experimentId || ""), createdAt: now, source: String(item.source || "qwen"), mode: String(item.mode || "review"), scope: String(item.scope || "project"), question: String(item.question || ""), model: String(item.model || ""), recordRefs: item.recordRefs || [], imageRefs: item.imageRefs || [], recordDigest: String(item.recordDigest || ""), answer: String(item.answer || ""), note: "", status: "待核验" };
+    if (!row.experimentId || !row.answer || row.answer.length > 200_000) throw Object.assign(new Error("分析结果无效。"), { status: 400 });
+    db.prepare("INSERT INTO analyses(id,user_id,experiment_id,created_at,source,mode,scope,question,model,record_refs,image_refs,record_digest,answer,note,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(id,userId,row.experimentId,now,row.source,row.mode,row.scope,row.question,row.model,JSON.stringify(row.recordRefs),JSON.stringify(row.imageRefs),row.recordDigest,row.answer,row.note,row.status);
+    return row;
+  }
+  function listAnalyses(userId, experimentId) {
+    return db.prepare("SELECT * FROM analyses WHERE user_id=? AND experiment_id=? ORDER BY created_at DESC LIMIT 100").all(userId,experimentId).map(row => ({ id:row.id, experimentId:row.experiment_id, createdAt:row.created_at, source:row.source, mode:row.mode, scope:row.scope, question:row.question, model:row.model, recordRefs:JSON.parse(row.record_refs), imageRefs:JSON.parse(row.image_refs), recordDigest:row.record_digest, answer:row.answer, note:row.note, status:row.status }));
+  }
+  function updateAnalysis(userId,id,{ note,status }) {
+    const existing = db.prepare("SELECT id FROM analyses WHERE user_id=? AND id=?").get(userId,id);
+    if (!existing) throw Object.assign(new Error("分析记录不存在。"), { status: 404 });
+    status = ["待核验","采纳","搁置"].includes(status) ? status : "待核验";
+    db.prepare("UPDATE analyses SET note=?,status=? WHERE user_id=? AND id=?").run(String(note || "").slice(0,2000),status,userId,id);
+    return { id, note:String(note || "").slice(0,2000), status };
+  }
+  return { db, register, login, userForToken, logout, getWorkspace, saveWorkspace, updateProfile, addAnalysis, listAnalyses, updateAnalysis };
+}
+module.exports = { createStore };

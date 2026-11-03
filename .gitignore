@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
+tmp/
+sync-sources.json
+data/
+文档/
+**/__pycache__/
+*.pyc

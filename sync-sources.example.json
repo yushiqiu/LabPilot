@@ -1,0 +1,4 @@
+[
+  { "id": "local-results", "name": "本机训练结果", "type": "local", "path": "results/metrics.csv" },
+  { "id": "lab-server", "name": "实验室 SSH 服务器", "type": "ssh", "host": "lab-gpu", "path": "/home/yourname/experiments/metrics.csv" }
+]
