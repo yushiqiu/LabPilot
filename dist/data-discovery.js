@@ -5,6 +5,7 @@ let discoveryScope = [];
 let discoverySelection = "";
 let discoveryTab = "new";
 let discoveryProjectId = "";
+let verificationFindingId = "";
 const discoveryAgentCache = new Map();
 const discoveryLabels = { ablation: "消融反常", efficiency: "性能与效率", stability: "种子稳定性" };
 const discoveryNumber = value => typeof value === "number" && Number.isFinite(value) ? Number(value.toFixed(3)) : "—";
@@ -70,13 +71,17 @@ function renderDiscovery() {
   const gaps = !runs.length ? "当前还没有记录，请先导入表格。" : `${runs.length} 条记录中，${runs.filter(r => r.baseline_id).length} 条有对照 ID，${runs.filter(r => r.split).length} 条有数据划分，${runs.filter(r => Number.isFinite(r.params) || Number.isFinite(r.latency)).length} 条有成本指标。`;
   $("discoveryCards").innerHTML = items.slice(0, 50).map(item => {
     const stored = discoveryNotebook().find(note => note.finding.id === item.id);
+    const verification = stored?.verification;
+    const review = verification ? VerificationWorkflow.evaluate(stored, runs, getProject()) : null;
     return `<article class="discovery-card ${item.id === discoverySelection ? "selected" : ""}">
       <span class="discovery-kind">${discoveryLabels[item.kind]} · ${item.notebook ? escapeHtml(discoveryState(item)) : "探索性发现"}</span>
       <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.observation)}</p>
       <div class="discovery-card-actions"><button class="text-button" data-discovery-action="select" data-finding="${escapeHtml(item.id)}">查看证据</button>
       <button class="text-button" data-discovery-action="save" data-finding="${escapeHtml(item.id)}">${stored ? "更新保存" : "保存线索"}</button>
-      <button class="text-button" data-discovery-action="plan" data-finding="${escapeHtml(item.id)}">${stored?.planned ? "查看验证计划" : "加入验证计划"}</button></div>
-      ${item.notebook?.planned ? `<div class="discovery-plan"><strong>验证计划</strong><p>${escapeHtml(item.plan)}</p><button class="text-button" data-discovery-action="complete" data-finding="${escapeHtml(item.id)}">${item.notebook.completed ? "已完成 · 标为待执行" : "待执行 · 标为已完成"}</button></div>` : ""}
+      <button class="text-button" data-discovery-action="plan" data-finding="${escapeHtml(item.id)}">${verification ? "查看验证任务" : "建立验证任务"}</button></div>
+      ${item.notebook?.planned ? `<div class="discovery-plan"><strong>${verification ? escapeHtml(verification.name) : "验证计划"}</strong><p>${escapeHtml(verification?.steps || item.plan)}</p>
+        ${review ? `<span class="verification-status verification-${review.state}">${escapeHtml(review.label)}</span><p>${escapeHtml(review.detail)}</p><small>新证据：${review.refs.length ? escapeHtml(review.refs.join("、")) : "尚无"}</small><div class="verification-actions"><button class="text-button" data-discovery-action="import-validation" data-finding="${escapeHtml(item.id)}">导入本轮结果</button>${currentExperiment().isDemo && review.state === "empty" ? `<button class="text-button" data-discovery-action="demo-validation" data-finding="${escapeHtml(item.id)}">填入模拟验证结果</button>` : ""}</div>` : `<button class="text-button" data-discovery-action="plan" data-finding="${escapeHtml(item.id)}">创建独立验证版本</button>`}
+      </div>` : ""}
     </article>`;
   }).join("") || `<div class="panel discovery-empty"><h3>${discoveryTab === "saved" ? "尚未保存研究线索" : "当前范围未触发发现规则"}</h3><p>${discoveryTab === "saved" ? "在自动发现中保存现象，或加入验证计划。" : gaps + " 先补齐对照关系与配置，再重新分析。"}</p><button class="text-button" data-discovery-action="${runs.length ? "metadata" : "manage"}">${runs.length ? "补充实验设置" : "前往实验管理"}</button></div>`;
   if (items.length > 50) $("discoveryCards").insertAdjacentHTML("beforeend", '<p class="help-text">当前展示前 50 条，请按方向或范围继续筛选。</p>');
@@ -159,14 +164,45 @@ function renderDiscoveryPlot(finding) {
   svg += `<text x="62" y="19">${escapeHtml(definition.name)}${definition.unit ? ` (${escapeHtml(definition.unit)})` : ""} ${definition.direction === -1 ? "↓" : "↑"}</text><text x="595" y="273" text-anchor="end">${scatter ? `${escapeHtml(costDefinition.name)} ${escapeHtml(costDefinition.unit)} →` : "记录 →（纵轴按数据范围缩放）"}</text></svg>`;
   $("discoveryPlot").innerHTML = svg;
 }
-function saveDiscovery(finding, planned = false) {
+function saveDiscovery(finding) {
   const notebook = discoveryNotebook();
   let entry = notebook.find(item => item.finding.id === finding.id);
   if (!entry) { entry = { finding: structuredClone(finding), createdAt: new Date().toISOString(), planned: false, completed: false }; notebook.push(entry); }
-  else if (discoveryTab === "new") { if (discoveryCacheKey(entry.finding) !== discoveryCacheKey(finding)) entry.completed = false; entry.finding = structuredClone(finding); entry.updatedAt = new Date().toISOString(); }
-  if (planned) entry.planned = true;
+  else if (discoveryTab === "new" && !entry.verification) { entry.finding = structuredClone(finding); entry.updatedAt = new Date().toISOString(); }
   persistWorkspace();
 }
+function openVerification(finding) {
+  const existing = discoveryNotebook().find(note => note.finding.id === finding.id);
+  if (existing?.verification) { discoveryTab = "saved"; renderDiscovery(); return; }
+  verificationFindingId = finding.id;
+  $("verificationSource").textContent = `${finding.title} · ${finding.evidence.length} 条原始证据 · ${finding.metricDefinition?.name || finding.metric}`;
+  $("verificationName").value = `验证：${finding.title}`.slice(0, 60);
+  $("verificationHypothesis").value = finding.hypothesis;
+  $("verificationSteps").value = finding.plan;
+  $("verificationStatus").textContent = "";
+  $("verificationDialog").showModal();
+}
+$("closeVerification").onclick = () => $("verificationDialog").close();
+$("verificationForm").onsubmit = event => {
+  event.preventDefault();
+  const finding = discoveryItems().find(item => item.id === verificationFindingId);
+  const name = $("verificationName").value.trim(), hypothesis = $("verificationHypothesis").value.trim(), steps = $("verificationSteps").value.trim();
+  if (!finding || !name || !hypothesis || !steps || name.includes("/")) { $("verificationStatus").textContent = "请填写名称、解释和实验设计；版本名称不能包含 /。"; return; }
+  const versions = versionsFor();
+  const sourceVersion = finding.evidence.at(-1)?.version_id || versions[0].id;
+  const parent = versionPath(sourceVersion).split(" / ").length < 12 ? sourceVersion : "";
+  if (versions.some(v => v.name === name && v.parent === parent)) { $("verificationStatus").textContent = "同一分支已有同名版本，请换一个名称。"; return; }
+  const entry = discoveryNotebook().find(note => note.finding.id === finding.id) || { finding: structuredClone(finding), createdAt: new Date().toISOString(), planned: false };
+  if (!discoveryNotebook().includes(entry)) discoveryNotebook().push(entry);
+  const snapshot = { ...finding }; delete snapshot.notebook;
+  entry.finding = structuredClone(snapshot);
+  const id = `version-${crypto.randomUUID()}`;
+  versions.push({ id, name, parent, goal: hypothesis, changes: steps, conclusion: "", status: "待验证" });
+  entry.planned = true; entry.completed = false;
+  entry.verification = { versionId: id, name, hypothesis, steps, createdAt: new Date().toISOString(), sourceRefs: [...finding.refs], sourceSignature: finding.signature };
+  persistWorkspace();
+  $("verificationDialog").close(); discoveryTab = "saved"; discoverySelection = finding.id; renderDiscovery();
+};
 $("discoveryCards").onclick = event => {
   const button = event.target.closest("[data-discovery-action]"); if (!button) return;
   if (button.dataset.discoveryAction === "metadata") { openDiscoveryRecord(); return; }
@@ -174,10 +210,26 @@ $("discoveryCards").onclick = event => {
   const item = discoveryItems().find(f => f.id === button.dataset.finding); if (!item) return;
   discoverySelection = item.id;
   if (button.dataset.discoveryAction === "save") saveDiscovery(item);
-  if (button.dataset.discoveryAction === "plan") { saveDiscovery(item, true); discoveryTab = "saved"; }
-  if (button.dataset.discoveryAction === "complete") { item.notebook.completed = !item.notebook.completed; persistWorkspace(); }
+  if (button.dataset.discoveryAction === "plan") { openVerification(item); return; }
+  if (button.dataset.discoveryAction === "import-validation") {
+    const version = discoveryNotebook().find(note => note.finding.id === item.id)?.verification?.versionId;
+    if (version) { activeVersion = version; switchView("runs"); rerenderAll(); openImport(); }
+    return;
+  }
+  if (button.dataset.discoveryAction === "demo-validation") { addDemoValidation(item); return; }
   renderDiscovery();
 };
+function addDemoValidation(finding) {
+  const entry = discoveryNotebook().find(note => note.finding.id === finding.id), versionId = entry?.verification?.versionId;
+  if (!currentExperiment().isDemo || !versionId || runs.some(run => run.version_id === versionId)) return;
+  const source = finding.evidence;
+  if (finding.kind === "stability") {
+    for (const [index, seed] of [101, 102, 103].entries()) runs.push({ ...structuredClone(source[0]), uid: crypto.randomUUID(), id: `verify-${index}-${crypto.randomUUID().slice(0, 6)}`, version_id: versionId, seed: String(seed), [finding.metric]: 91 + index * .05, note: "模拟验证结果，仅用于演示" });
+  } else {
+    for (const [index, seed] of [101, 102, 103].entries()) for (const [side, sourceRun] of source.entries()) runs.push({ ...structuredClone(sourceRun), uid: crypto.randomUUID(), id: `verify-${side}-${index}-${crypto.randomUUID().slice(0, 6)}`, version_id: versionId, baseline_id: "", baseline_version_id: "", seed: String(seed), [finding.metric]: Number(sourceRun[finding.metric] || 0) + index * .03, note: "模拟验证结果，仅用于演示" });
+  }
+  refreshRecords(); renderDiscovery();
+}
 async function explainDiscovery() {
   const finding = selectedDiscovery(); if (!finding) return;
   const experimentId = activeExperimentId;

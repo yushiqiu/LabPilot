@@ -769,6 +769,20 @@
       <label><span>选择记录</span><select id="discoveryRecordSelect"></select></label>
       <form id="discoveryRecordForm"><div id="discoveryRecordFields" class="form-grid"></div><p id="discoveryRecordStatus" class="help-text" role="status"></p><button class="primary-button" type="submit">保存设置并重新分析</button></form>
     </dialog>
+    <dialog id="verificationDialog" class="import-dialog research-dialog" aria-labelledby="verificationTitle">
+      <form id="verificationForm">
+        <div class="panel-heading"><div><p class="eyebrow">NEXT EXPERIMENT</p><h2 id="verificationTitle">建立验证任务</h2></div><button id="closeVerification" class="secondary-button" type="button">关闭</button></div>
+        <p id="verificationSource" class="help-text"></p>
+        <div class="form-grid">
+          <label><span>本轮版本名称</span><input id="verificationName" maxlength="60" required /></label>
+          <label><span>待验证解释</span><textarea id="verificationHypothesis" rows="3" required></textarea></label>
+        </div>
+        <label><span>实验设计</span><textarea id="verificationSteps" rows="4" required></textarea></label>
+        <p class="help-text">创建后会生成一个空验证版本。将新记录导入该版本，系统才会复核原线索；原始证据不会被改写。</p>
+        <p id="verificationStatus" class="help-text" role="status"></p>
+        <button class="primary-button" type="submit">创建验证任务</button>
+      </form>
+    </dialog>
     <dialog id="runDetailDialog" class="import-dialog research-dialog" aria-labelledby="runDetailTitle">
       <div class="panel-heading"><div><p class="eyebrow">RUN RECORD</p><h2 id="runDetailTitle">实验记录</h2></div><button id="closeRunDetail" class="secondary-button" type="button">关闭</button></div>
       <div id="runDetailBody"></div>
@@ -830,6 +844,7 @@
     <script src="./version-management.js?v=20261022"></script>
     <script src="./metric-management.js?v=20261022"></script>
     <script src="./discovery-engine.js?v=20261022-metrics"></script>
+    <script src="./verification-workflow.js?v=20261105"></script>
     <script src="./data-discovery.js?v=20261103-discovery"></script>
     <script src="./research-workspace.js?v=20261102-evidence-report"></script>
     <script src="./landing.js?v=20261102-page-snap"></script>

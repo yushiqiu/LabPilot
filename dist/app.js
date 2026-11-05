@@ -1404,7 +1404,10 @@ function generateReport(options = {}) {
     return `| ${index + 1} | ${run.experiment} | ${typeof typePath === "function" ? typePath(run.group) : run.group} | ${run.model} | ${formatMetricValue("accuracy", run.accuracy)} | ${formatMetricValue("f1", run.f1)} | ${formatMetricValue("loss", run.loss)} | ${run.note || "-"} |`;
   }).join("\n");
   const weakClaims = claims.filter((item) => item.strength !== "强");
-  const savedFindings = (experiments.find(item => item.id === activeExperimentId)?.researchNotebook || []).map(entry => `- ${entry.finding?.title || "未命名线索"}（${entry.completed ? "验证计划已完成" : entry.planned ? "验证计划待执行" : "待验证"}）：${entry.finding?.observation || "暂无现象描述"}`).join("\n");
+  const savedFindings = (experiments.find(item => item.id === activeExperimentId)?.researchNotebook || []).map(entry => {
+    const review = entry.verification && typeof VerificationWorkflow !== "undefined" ? VerificationWorkflow.evaluate(entry, runs, project) : null;
+    return `- ${entry.finding?.title || "未命名线索"}（${review?.label || (entry.planned ? "验证计划待执行" : "待验证")}）：${entry.finding?.observation || "暂无现象描述"}${review ? `；${review.detail}；新证据记录：${review.refs.join("、") || "尚无"}` : ""}`;
+  }).join("\n");
 
   els.reportText.value = `# ${project.experimentName}
 

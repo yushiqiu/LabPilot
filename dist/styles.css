@@ -1547,6 +1547,13 @@ tbody tr:hover {
 .discovery-kind { color: var(--gold-dark); font-size: 11px; line-height: 1.6; }
 .discovery-card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -7px; }
 .discovery-plan { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; font-size: 13px; }
+.discovery-plan > strong { display: block; color: var(--ink); font-size: 14px; line-height: 1.5; }
+.discovery-plan small { display: block; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
+.verification-status { display: inline-flex; align-items: center; margin-top: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: #f6f3ed; font-size: 12px; font-weight: 700; }
+.verification-supported { color: #28685b; border-color: #b7d9cc; background: #eaf5ef; }
+.verification-not-supported { color: #8c513a; border-color: #e1c4b4; background: #fbefe8; }
+.verification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#verificationDialog textarea { width: 100%; min-height: 88px; resize: vertical; }
 .discovery-explanation { margin-top: 20px; font-size: 13px; line-height: 1.8; }
 .discovery-review-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .discovery-review-card { min-width: 0; padding: 18px; border: 1px solid #e9dfd0; border-radius: 9px; background: #faf7f0; }

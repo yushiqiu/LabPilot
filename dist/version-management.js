@@ -74,7 +74,7 @@ $("versionContext").onclick = event => {
     const list = versionsFor();
     if (syncJobs.get(activeExperimentId)?.options.version === activeVersion) { managementMessage("该版本绑定了自动同步源，请先停止同步再删除空版本。"); return; }
     if (list.length <= 1 || list.some(v => v.parent === activeVersion) || runs.some(r => r.version_id === activeVersion || r.baseline_version_id === activeVersion)) { managementMessage("请先移走该版本的记录、处理对照引用和后续分支；至少保留一个版本。"); return; }
-    if ((currentExperiment().researchNotebook || []).some(n => n.finding.evidence.some(r => r.version_id === activeVersion))) { managementMessage("该版本仍有保存的研究线索，需保留版本以追溯证据。"); return; }
+    if ((currentExperiment().researchNotebook || []).some(n => n.verification?.versionId === activeVersion || n.finding.evidence.some(r => r.version_id === activeVersion))) { managementMessage("该版本仍关联研究线索或验证任务，需保留版本以追溯证据。"); return; }
     currentExperiment().versions = list.filter(v => v.id !== activeVersion); activeVersion = "all"; refreshRecords(); managementMessage("已删除空版本。");
   }
 };
