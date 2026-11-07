@@ -3,7 +3,7 @@
   function paperUrl(input) {
     const raw = String(input || "").trim();
     if (!raw) return "";
-    const doi = raw.match(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)(10\.\d{4,9}\/[\w.()/:;+-]+)$/i);
+    const doi = raw.match(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/[\w.()/:;+-]+)$/i);
     if (doi) return `https://doi.org/${doi[1]}`;
     try {
       const url = new URL(raw);
@@ -30,7 +30,30 @@
     const edges = project.innovationPoints.flatMap(point => point.paperIds.map(id => ({ from: `paper:${id}`, to: `point:${point.id}` })));
     return { nodes, edges };
   }
-  const api = { paperUrl, normalize, graph };
+  function parseAgentLineage(text, papers = [], runs = []) {
+    const raw = String(text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { throw new Error("模型未返回可解析的论文关系，请重新运行溯源分析。"); }
+    if (!parsed || !Array.isArray(parsed.points)) throw new Error("模型未返回创新点列表。");
+    const allowed = new Map(papers.filter(paper => paper?.id && paper?.title).map(paper => [paper.id, paper]));
+    const records = new Set(runs.map(run => String(run.id || run.uid || "")).filter(Boolean));
+    const points = parsed.points.slice(0, 6).map((point, index) => {
+      const title = String(point?.title || "").trim().slice(0, 120);
+      if (!title) return null;
+      const paperIds = [...new Set((Array.isArray(point.sourcePaperIds) ? point.sourcePaperIds : []).filter(id => allowed.has(id)))].slice(0, 5);
+      return { id: `agent-${index}`, title, description: String(point.description || "").trim().slice(0, 800),
+        sourceReason: paperIds.length ? String(point.sourceReason || "").trim().slice(0, 600) : "未提供可核对的论文来源",
+        validation: String(point.validation || "").trim().slice(0, 600),
+        paperIds,
+        recordIds: [...new Set((Array.isArray(point.recordIds) ? point.recordIds : []).map(String).filter(id => records.has(id)))].slice(0, 12) };
+    }).filter(Boolean);
+    return { summary: String(parsed.summary || "").trim().slice(0, 1000), points,
+      papers: [...new Set(points.flatMap(point => point.paperIds))].map(id => allowed.get(id)).map(paper => ({ id: paper.id, title: paper.title, url: paperUrl(paper.url), meta: paper.meta || "", note: paper.note || "" })) };
+  }
+  function lineageText(result) {
+    return `1. 创新点溯源摘要\n${result.summary || "以下关联基于已提供的论文书目信息与实验记录，需研究者核对原文。"}\n\n2. 创新点与参考来源\n${result.points.map((point, index) => `${index + 1}. ${point.title}：${point.description || "待补充说明"}\n参考论文：${point.paperIds.map(id => result.papers.find(paper => paper.id === id)?.title).filter(Boolean).join("；") || "待补充来源"}\n关联理由：${point.sourceReason || "待核对论文原文"}\n实验记录：${point.recordIds.join("、") || "尚无直接记录"}\n下一步验证：${point.validation || "待设计验证"}`).join("\n\n") || "当前没有可展示的创新点。"}\n\n3. 来源边界\n论文链接与标题只证明书目记录存在，不能证明论文实际支持上述关联；请打开原文核对方法与结论。`;
+  }
+  const api = { paperUrl, normalize, graph, parseAgentLineage, lineageText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PaperLineageModel = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

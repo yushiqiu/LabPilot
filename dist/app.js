@@ -134,6 +134,11 @@ const agentModes = {
     question: "请把当前实验结果整理成论文 claim 与证据链，指出哪些 claim 已有支撑，哪些还缺证据。",
     status: "正在整理论文 claim 与证据链...",
   },
+  lineage: {
+    label: "创新溯源 Agent",
+    question: "结合当前研究 idea 和实验现象，哪些候选创新点可能受到已录入论文的启发？请指出关联依据和需要核对的地方。",
+    status: "正在整理创新点与参考论文关系...",
+  },
 };
 
 let activeGroup = "all";
@@ -296,7 +301,7 @@ function getProject() {
     agentMode: activeAgentMode,
     agentLabel: agentModes[activeAgentMode]?.label || "实验分析 Agent",
     ...(typeof versionsFor === "function" ? { versions: versionsFor(), selectedVersion: activeVersion } : {}),
-    ...(typeof currentExperiment === "function" ? { metricDefinitions: currentExperiment().metricDefinitions || [] } : {}),
+    ...(typeof currentExperiment === "function" ? { metricDefinitions: currentExperiment().metricDefinitions || [], referencePapers: currentExperiment().referencePapers || [] } : {}),
   };
 }
 
@@ -933,6 +938,7 @@ function drawLineChart() {
 
 function renderInsight() {
   lastAgentResult = null;
+  if (typeof clearInsightLineage === "function") clearInsightLineage();
   const project = getProject();
   const review = ResearchReview.review(experiments.find(item => item.id === activeExperimentId), runs, imagesForActiveExperiment());
   const { best, baseline, comparison, tasks } = review;
@@ -1025,7 +1031,10 @@ els.claimMatrix.addEventListener("click", event => {
 
 function setAgentMode(mode) {
   activeAgentMode = agentModes[mode] ? mode : "review";
+  if (activeAgentMode !== "lineage" && typeof clearInsightLineage === "function") clearInsightLineage();
   els.agentModes.forEach((item) => item.classList.toggle("active", item.dataset.agentMode === activeAgentMode));
+  document.getElementById("paperCatalog").classList.toggle("hidden", activeAgentMode !== "lineage");
+  if (typeof syncInsightLineageVisibility === "function") syncInsightLineageVisibility();
   document.getElementById("agentQuestion").value = agentModes[activeAgentMode].question;
   els.insightStatus.textContent = `已切换为${agentModes[activeAgentMode].label}。`;
   els.insightStatus.className = "status-note";
@@ -1240,6 +1249,7 @@ function renderInsightFocus() {
 }
 
 function buildLocalAgentText(errorMessage) {
+  if (activeAgentMode === "lineage") return `1. 论文溯源未完成\n模型调用失败：${errorMessage}。当前没有经过模型输出并核对的创新点—论文关系。\n\n2. 可继续操作\n检查模型连接，录入候选论文标题与链接，再重新运行“创新溯源”。平台不会在本地演示输出中编造参考论文。`;
   const focus = window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding : null;
   if (focus) return `1. 已记录的现象\n${focus.observation}\n\n2. 证据范围\n本地演示输出仅依据「${focus.title}」关联的 ${focus.evidence.length} 条记录。${focus.limits.join("；")}\n\n3. 待验证解释\n${focus.hypothesis}\n\n4. 下一步验证\n${focus.plan}\n\n模型接口暂不可用：${errorMessage}。以上为已保存的规则计算与候选解释，不是模型生成的结论。`;
   const { claims } = getEvidenceModel();
@@ -1292,10 +1302,13 @@ async function runInsightWithFeedback() {
   try {
     const result = await requestQwenInsight();
     renderQwenInsight(result.text);
+    if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
+    else if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "qwen" };
     if (typeof loadAnalysisHistory === "function") loadAnalysisHistory();
   } catch (error) {
     renderQwenInsight(buildLocalAgentText(error.message));
+    if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "local" };
     els.insightStatus.textContent = `已切换为本地演示输出：${error.message}`;
     els.insightStatus.className = "status-note empty";
@@ -1319,6 +1332,8 @@ async function loadAnalysisHistory() {
 document.getElementById("analysisHistoryList").addEventListener("click", async event => {
   const button = event.target.closest("[data-analysis-open]"); if (!button) return;
   const item = analysisHistory.find(entry => entry.id === button.dataset.analysisOpen); if (!item) return;
+  if (item.lineage && typeof setInsightLineage === "function") { setAgentMode("lineage"); setInsightLineage(item.lineage); }
+  else if (typeof clearInsightLineage === "function") clearInsightLineage();
   const detail = document.getElementById("analysisHistoryDetail"); detail.hidden = false;
   detail.innerHTML = `<div class="analysis-history-meta"><strong>${escapeHtml(item.model)} · ${escapeHtml(item.scope === "project" ? "整个实验" : "选中线索")}</strong><span>记录 ${escapeHtml(item.recordRefs.join("、") || "无")} · 图像 ${escapeHtml(item.imageRefs.join("、") || "无")}</span><p>${escapeHtml(item.question || "未填写问题")}</p></div><div class="analysis-history-answer">${DiscoveryMarkdown.render(item.answer)}</div><div class="analysis-history-actions"><label>处理状态<select id="analysisStatus"><option>待核验</option><option>采纳</option><option>搁置</option></select></label><label>研究备注<input id="analysisNote" maxlength="2000" value="${escapeHtml(item.note)}" placeholder="为什么采纳或暂缓" /></label><button type="button" class="secondary-button" id="saveAnalysisNote">保存标注</button></div><p id="analysisNoteStatus" role="status"></p>`;
   detail.querySelector("#analysisStatus").value = item.status;
@@ -1409,12 +1424,6 @@ function generateReport(options = {}) {
     const review = entry.verification && typeof VerificationWorkflow !== "undefined" ? VerificationWorkflow.evaluate(entry, runs, project) : null;
     return `- ${entry.finding?.title || "未命名线索"}（${review?.label || (entry.planned ? "验证计划待执行" : "待验证")}）：${entry.finding?.observation || "暂无现象描述"}${review ? `；${review.detail}；新证据记录：${review.refs.join("、") || "尚无"}` : ""}`;
   }).join("\n");
-  const lineage = experiments.find(item => item.id === activeExperimentId);
-  const referenceSummary = (lineage?.innovationPoints || []).map(point => {
-    const sources = (point.paperIds || []).map(id => (lineage.referencePapers || []).find(paper => paper.id === id)).filter(Boolean);
-    const version = (lineage.versions || []).find(item => item.id === point.versionId);
-    return `- ${point.title}${version ? `（${version.name}）` : ""}：${point.description || "未填写改进思路"}\n  参考：${sources.length ? sources.map(paper => `${paper.title}${paper.url ? `（${paper.url}）` : ""}`).join("；") : "尚未关联论文"}`;
-  }).join("\n");
 
   els.reportText.value = `# ${project.experimentName}
 
@@ -1429,9 +1438,6 @@ function generateReport(options = {}) {
 
 本实验围绕以下 idea 展开：
 ${project.idea}
-
-### 参考论文与创新点
-${referenceSummary || "尚未建立参考论文链。论文来源需由研究者录入并核对，平台不会根据标题推断论文内容。"}
 
 ## 2. 实验分组
 本项目共归档 ${runs.length} 条实验记录。以下汇总仅展示已记录的数值；缺失指标不作推断。

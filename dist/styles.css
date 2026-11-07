@@ -1555,7 +1555,17 @@ tbody tr:hover {
 .verification-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #verificationDialog textarea { width: 100%; min-height: 88px; resize: vertical; }
 
-.paper-lineage-panel { margin-top: 16px; padding: 26px; }
+.paper-lineage-panel { grid-column: 1 / -1; margin-top: 0; padding: 26px; }
+.paper-catalog { margin: 15px 0; padding: 15px; border: 1px solid #dfd5c7; border-radius: 10px; background: #f8f3ea; }
+.paper-catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.paper-catalog-head strong { font-size: 14px; color: #253247; }
+.paper-catalog > p { margin: 7px 0 11px; color: #6a7787; font-size: 12px; line-height: 1.6; }
+#paperCatalogList { display: grid; gap: 7px; max-height: 230px; overflow: auto; }
+.paper-catalog-item { display: flex; align-items: center; gap: 4px; padding: 9px 10px; border: 1px solid #e5d9c9; border-radius: 8px; background: #fffdf8; }
+.paper-catalog-item > div { min-width: 0; flex: 1; }
+.paper-catalog-item strong,.paper-catalog-item small { display: block; overflow-wrap: anywhere; }
+.paper-catalog-item strong { color: #233046; font-size: 12px; }
+.paper-catalog-item small { margin-top: 3px; color: #8a7966; font-size: 11px; }
 .paper-lineage-heading { align-items: end; gap: 20px; margin-bottom: 22px; }
 .paper-lineage-heading .eyebrow { margin: 0 0 8px; color: #9c713a; font-size: 11px; letter-spacing: .18em; font-weight: 700; }
 .paper-lineage-heading h2 { font-family: "Noto Serif SC", "Songti SC", serif; font-size: 29px; font-weight: 600; }

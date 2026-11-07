@@ -1,17 +1,35 @@
 "use strict";
 
-const lineageState = { selected: "", mode: "paper", editId: "", projectId: "", nodes: [], edges: [], projected: [], yaw: .34, pitch: -.16, dragging: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0, frame: 0 };
+const lineageState = { selected: "", editId: "", projectId: "", result: null, nodes: [], edges: [], projected: [], yaw: .34, pitch: -.16, dragging: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0, frame: 0 };
 const lineageReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const lineageCanvas = document.getElementById("paperLineageCanvas");
 const lineageStage = document.getElementById("paperLineageStage");
 const lineageContext = lineageCanvas.getContext("2d");
 const lineageElement = id => document.getElementById(id);
 const lineageProject = () => PaperLineageModel.normalize(currentExperiment());
+const lineageDisplay = () => ({ referencePapers: lineageState.result?.papers || [], innovationPoints: lineageState.result?.points || [] });
 const lineageNode = id => id?.startsWith("paper:")
-  ? lineageProject().referencePapers.find(item => item.id === id.slice(6))
-  : lineageProject().innovationPoints.find(item => item.id === id?.slice(6));
+  ? lineageDisplay().referencePapers.find(item => item.id === id.slice(6))
+  : lineageDisplay().innovationPoints.find(item => item.id === id?.slice(6));
 
-function lineageMessage(message) { lineageElement("paperLineageStatus").textContent = message; }
+function lineageMessage(message) { lineageElement("paperLineageStatus").textContent = message; lineageElement("paperCatalogStatus").textContent = message; }
+function renderPaperCatalog() {
+  lineageElement("paperCatalogList").innerHTML = lineageProject().referencePapers.map(paper => `<div class="paper-catalog-item"><div><strong>${escapeHtml(paper.title)}</strong><small>${escapeHtml(paper.meta || paper.url || "未填写链接")}</small></div><button type="button" class="text-button" data-paper-edit="${escapeHtml(paper.id)}">编辑</button><button type="button" class="text-button danger" data-paper-delete="${escapeHtml(paper.id)}">删除</button></div>`).join("") || '<p class="help-text">尚未添加候选论文。可先运行 Agent 提炼候选创新点；没有来源时会明确标为“待补充”。</p>';
+}
+function syncInsightLineageVisibility() {
+  lineageElement("paperCatalog").classList.toggle("hidden", activeAgentMode !== "lineage");
+  lineageElement("insightLineagePanel").classList.toggle("hidden", activeAgentMode !== "lineage" || !lineageState.result);
+  if (activeAgentMode === "lineage" && lineageState.result) drawPaperLineage();
+}
+function clearInsightLineage() {
+  lineageState.result = null; lineageState.selected = "";
+  syncInsightLineageVisibility(); renderPaperLineage();
+}
+function setInsightLineage(result) {
+  lineageState.projectId = activeExperimentId;
+  lineageState.result = result; lineageState.selected = "";
+  syncInsightLineageVisibility(); renderPaperLineage();
+}
 function lineageSelect(id) {
   lineageState.selected = id;
   renderPaperLineageDetail();
@@ -19,28 +37,30 @@ function lineageSelect(id) {
   drawPaperLineage();
 }
 function renderPaperLineage() {
-  const project = lineageProject();
   if (lineageState.projectId !== activeExperimentId) {
     lineageState.projectId = activeExperimentId;
-    lineageState.selected = "";
+    lineageState.selected = ""; lineageState.result = null;
     lineageMessage("");
   }
+  const project = lineageDisplay();
+  renderPaperCatalog(); syncInsightLineageVisibility();
   const graph = PaperLineageModel.graph(project);
   lineageState.nodes = graph.nodes.slice(0, 80);
   const shown = new Set(lineageState.nodes.map(node => node.id));
   lineageState.edges = graph.edges.filter(edge => shown.has(edge.from) && shown.has(edge.to));
   if (!graph.nodes.some(node => node.id === lineageState.selected)) lineageState.selected = graph.nodes.find(node => node.type === "point")?.id || graph.nodes[0]?.id || "";
+  lineageElement("paperLineageEmpty").textContent = lineageState.result ? "本次没有可核对的创新点关系。" : "运行“创新溯源”后，研究脉络会在这里展开。";
   lineageElement("paperLineageEmpty").hidden = graph.nodes.length > 0;
-  lineageElement("paperLineageCount").textContent = `${project.referencePapers.length} 篇论文 · ${project.innovationPoints.length} 个创新点`;
+  lineageElement("paperLineageCount").textContent = `${project.referencePapers.length} 篇论文 · ${project.innovationPoints.length} 个候选创新点`;
   if (graph.nodes.length > 80) lineageMessage("图谱显示前 80 个节点；右侧索引保留全部内容。");
   renderPaperLineageDetail();
   renderPaperLineageList();
   drawPaperLineage();
 }
 function renderPaperLineageDetail() {
-  const item = lineageNode(lineageState.selected), project = lineageProject();
+  const item = lineageNode(lineageState.selected), project = lineageDisplay();
   const target = lineageElement("paperLineageDetail");
-  if (!item) { target.innerHTML = '<span class="paper-lineage-detail-kicker">研究来源</span><h3>从你的研究问题出发</h3><p>录入论文，再为创新点选择它参考的工作；关系会显示在图谱中。</p>'; return; }
+  if (!item) { target.innerHTML = '<span class="paper-lineage-detail-kicker">研究来源</span><h3>等待本次分析</h3><p>运行创新溯源 Agent 后，查看候选创新点与论文的可能关联。</p>'; return; }
   const isPaper = lineageState.selected.startsWith("paper:");
   const links = isPaper
     ? project.innovationPoints.filter(point => point.paperIds.includes(item.id)).map(point => `<button type="button" data-lineage-select="point:${escapeHtml(point.id)}">${escapeHtml(point.title)}</button>`).join("")
@@ -49,79 +69,64 @@ function renderPaperLineageDetail() {
       return link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(paper.title)} ↗</a>` : `<button type="button" data-lineage-select="paper:${escapeHtml(paper.id)}">${escapeHtml(paper.title)}</button>`;
     }).join("");
   const url = isPaper ? PaperLineageModel.paperUrl(item.url) : "";
-  const version = !isPaper && item.versionId ? versionsFor().find(value => value.id === item.versionId) : null;
   target.innerHTML = `<span class="paper-lineage-detail-kicker">${isPaper ? "REFERENCE PAPER" : "RESEARCH IDEA"}</span>
     <h3>${escapeHtml(item.title)}</h3>
-    ${isPaper ? `<p class="paper-lineage-meta">${escapeHtml(item.meta || "未填写作者 / 年份")}</p><p>${escapeHtml(item.note || "尚未记录启发点。")}</p>` : `<p>${escapeHtml(item.description || "尚未补充改进思路。")}</p>${version ? `<span class="paper-lineage-version">关联版本 · ${escapeHtml(versionPath(version.id))}</span>` : ""}`}
-    <div class="paper-lineage-related"><strong>${isPaper ? "启发的创新点" : "参考论文"}</strong>${links || `<span>尚未建立关联</span>`}</div>
-    <div class="paper-lineage-detail-actions">${url ? `<a class="primary-button" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">打开论文 ↗</a>` : isPaper ? '<span class="help-text">未填写论文链接</span>' : ""}<button type="button" class="text-button" data-lineage-action="edit">编辑</button><button type="button" class="text-button danger" data-lineage-action="delete">删除</button></div>`;
+    ${isPaper ? `<p class="paper-lineage-meta">${escapeHtml(item.meta || "未填写作者 / 年份")}</p><p>${escapeHtml(item.note || "仅有书目信息；请核对论文原文。")}</p>` : `<p>${escapeHtml(item.description || "尚未补充改进思路。")}</p><p><strong>关联理由：</strong>${escapeHtml(item.sourceReason || "待核对原文")}</p><p><strong>实验记录：</strong>${escapeHtml(item.recordIds?.join("、") || "尚无直接证据")}</p><p><strong>下一步：</strong>${escapeHtml(item.validation || "待设计验证")}</p>`}
+    <div class="paper-lineage-related"><strong>${isPaper ? "可能启发的创新点" : "参考论文"}</strong>${links || `<span>待补充来源</span>`}</div>
+    <div class="paper-lineage-detail-actions">${url ? `<a class="primary-button" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">打开论文 ↗</a>` : isPaper ? '<span class="help-text">未填写论文链接</span>' : ""}</div>`;
 }
 function renderPaperLineageList() {
-  const project = lineageProject();
+  const project = lineageDisplay();
   lineageElement("paperLineageList").innerHTML = [
     ...project.innovationPoints.map(point => ({ ...point, nodeId: `point:${point.id}`, type: "创新点", count: `${point.paperIds.length} 篇参考论文` })),
     ...project.referencePapers.map(paper => ({ ...paper, nodeId: `paper:${paper.id}`, type: "论文", count: project.innovationPoints.filter(point => point.paperIds.includes(paper.id)).length + " 个创新点" })),
-  ].map(item => `<button type="button" class="paper-lineage-list-item ${item.nodeId === lineageState.selected ? "active" : ""}" data-lineage-select="${escapeHtml(item.nodeId)}"><span class="paper-lineage-list-dot ${item.type === "创新点" ? "point" : ""}"></span><span><small>${item.type} · ${item.count}</small><strong>${escapeHtml(item.title)}</strong></span><span aria-hidden="true">↗</span></button>`).join("") || '<p class="help-text">添加论文或创新点后，关系索引会出现在这里。</p>';
+  ].map(item => `<button type="button" class="paper-lineage-list-item ${item.nodeId === lineageState.selected ? "active" : ""}" data-lineage-select="${escapeHtml(item.nodeId)}"><span class="paper-lineage-list-dot ${item.type === "创新点" ? "point" : ""}"></span><span><small>${item.type} · ${item.count}</small><strong>${escapeHtml(item.title)}</strong></span><span aria-hidden="true">↗</span></button>`).join("") || '<p class="help-text">本次输出尚无可展示的关系。</p>';
 }
 
-function openPaperLineage(mode, id = "") {
-  lineageState.mode = mode; lineageState.editId = id;
-  const item = id ? (mode === "paper" ? lineageProject().referencePapers : lineageProject().innovationPoints).find(value => value.id === id) : null;
-  lineageElement("paperLineageDialogTitle").textContent = `${item ? "编辑" : "添加"}${mode === "paper" ? "参考论文" : "创新点"}`;
-  lineageElement("paperLineagePaperFields").classList.toggle("hidden", mode !== "paper");
-  lineageElement("paperLineagePointFields").classList.toggle("hidden", mode !== "point");
-  lineageElement("savePaperLineage").textContent = `保存${mode === "paper" ? "论文" : "创新点"}`;
-  lineageElement("lineagePaperTitle").required = mode === "paper";
-  lineageElement("lineagePointTitle").required = mode === "point";
-  lineageElement("lineagePaperTitle").value = mode === "paper" ? item?.title || "" : "";
-  lineageElement("lineagePaperUrl").value = mode === "paper" ? item?.url || "" : "";
-  lineageElement("lineagePaperMeta").value = mode === "paper" ? item?.meta || "" : "";
-  lineageElement("lineagePaperNote").value = mode === "paper" ? item?.note || "" : "";
-  lineageElement("lineagePointTitle").value = mode === "point" ? item?.title || "" : "";
-  lineageElement("lineagePointDescription").value = mode === "point" ? item?.description || "" : "";
-  lineageElement("lineagePointVersion").innerHTML = versionOptions("暂不关联版本");
-  lineageElement("lineagePointVersion").value = mode === "point" ? item?.versionId || "" : "";
-  lineageElement("lineagePaperChoices").innerHTML = lineageProject().referencePapers.map(paper => `<label><input type="checkbox" value="${escapeHtml(paper.id)}" ${item?.paperIds?.includes(paper.id) ? "checked" : ""} /><span>${escapeHtml(paper.title)}</span></label>`).join("") || '<p class="help-text">尚无参考论文。可以先保存创新点，再补充论文关联。</p>';
+function openPaperLineage(id = "") {
+  lineageState.editId = id;
+  const item = lineageProject().referencePapers.find(value => value.id === id);
+  lineageElement("paperLineageDialogTitle").textContent = `${item ? "编辑" : "添加"}候选论文`;
+  lineageElement("lineagePaperTitle").value = item?.title || "";
+  lineageElement("lineagePaperUrl").value = item?.url || "";
+  lineageElement("lineagePaperMeta").value = item?.meta || "";
+  lineageElement("lineagePaperNote").value = item?.note || "";
   lineageElement("paperLineageFormStatus").textContent = "";
   lineageElement("paperLineageDialog").showModal();
 }
-lineageElement("addReferencePaper").onclick = () => openPaperLineage("paper");
-lineageElement("addInnovationPoint").onclick = () => openPaperLineage("point");
+lineageElement("addReferencePaper").onclick = () => openPaperLineage();
 lineageElement("closePaperLineageDialog").onclick = () => lineageElement("paperLineageDialog").close();
 lineageElement("paperLineageForm").onsubmit = event => {
   event.preventDefault();
-  const project = lineageProject(), mode = lineageState.mode;
-  const title = lineageElement(mode === "paper" ? "lineagePaperTitle" : "lineagePointTitle").value.trim();
+  const project = lineageProject();
+  const title = lineageElement("lineagePaperTitle").value.trim();
   if (!title) { lineageElement("paperLineageFormStatus").textContent = "请填写名称。"; return; }
-  const list = mode === "paper" ? project.referencePapers : project.innovationPoints;
+  const list = project.referencePapers;
   if (list.some(item => item.id !== lineageState.editId && item.title.toLowerCase() === title.toLowerCase())) { lineageElement("paperLineageFormStatus").textContent = "当前实验已有同名条目。"; return; }
   const id = lineageState.editId || crypto.randomUUID();
-  let value;
-  if (mode === "paper") {
-    const rawUrl = lineageElement("lineagePaperUrl").value.trim(), url = PaperLineageModel.paperUrl(rawUrl);
-    if (rawUrl && !url) { lineageElement("paperLineageFormStatus").textContent = "请输入 http(s) 论文链接或 DOI；不接受脚本与带账号密码的地址。"; return; }
-    value = { id, title, url, meta: lineageElement("lineagePaperMeta").value.trim(), note: lineageElement("lineagePaperNote").value.trim() };
-  } else value = { id, title, description: lineageElement("lineagePointDescription").value.trim(), versionId: lineageElement("lineagePointVersion").value, paperIds: [...lineageElement("lineagePaperChoices").querySelectorAll("input:checked")].map(box => box.value) };
+  const rawUrl = lineageElement("lineagePaperUrl").value.trim(), url = PaperLineageModel.paperUrl(rawUrl);
+  if (!url) { lineageElement("paperLineageFormStatus").textContent = "请输入 http(s) 论文链接或 DOI；不接受脚本与带账号密码的地址。"; return; }
+  const value = { id, title, url, meta: lineageElement("lineagePaperMeta").value.trim(), note: lineageElement("lineagePaperNote").value.trim() };
   const index = list.findIndex(item => item.id === id);
   if (index < 0) list.push(value); else list[index] = value;
   lineageElement("paperLineageDialog").close();
-  lineageState.selected = `${mode}:${id}`;
-  persistWorkspace(); renderPaperLineage(); generateReport();
-  lineageMessage(index < 0 ? "已添加到当前实验的参考论文链。" : "已更新参考论文链。");
+  persistWorkspace(); renderInsight(); generateReport();
+  lineageMessage(index < 0 ? "已添加候选论文。请重新运行创新溯源。" : "已更新候选论文。请重新运行创新溯源。");
 };
 lineageElement("paperLineageDetail").onclick = event => {
   const select = event.target.closest("[data-lineage-select]");
   if (select) { lineageSelect(select.dataset.lineageSelect); return; }
-  const action = event.target.closest("[data-lineage-action]");
-  if (!action) return;
-  const id = lineageState.selected, item = lineageNode(id), mode = id.startsWith("paper:") ? "paper" : "point";
-  if (!item) return;
-  if (action.dataset.lineageAction === "edit") { openPaperLineage(mode, item.id); return; }
-  if (!window.confirm(`删除「${item.title}」？相关连线也会移除。`)) return;
-  const project = lineageProject();
-  if (mode === "paper") { project.referencePapers = project.referencePapers.filter(paper => paper.id !== item.id); project.innovationPoints.forEach(point => { point.paperIds = point.paperIds.filter(paperId => paperId !== item.id); }); }
-  else project.innovationPoints = project.innovationPoints.filter(point => point.id !== item.id);
-  lineageState.selected = ""; persistWorkspace(); renderPaperLineage(); generateReport(); lineageMessage("已删除条目及其关联连线。");
+};
+lineageElement("paperCatalogList").onclick = event => {
+  const edit = event.target.closest("[data-paper-edit]");
+  if (edit) { openPaperLineage(edit.dataset.paperEdit); return; }
+  const button = event.target.closest("[data-paper-delete]"); if (!button) return;
+  const project = lineageProject(), paper = project.referencePapers.find(item => item.id === button.dataset.paperDelete);
+  if (!paper || !window.confirm(`删除候选论文「${paper.title}」？`)) return;
+  project.referencePapers = project.referencePapers.filter(item => item.id !== paper.id);
+  project.innovationPoints.forEach(point => { point.paperIds = point.paperIds.filter(id => id !== paper.id); });
+  persistWorkspace(); renderInsight(); generateReport();
+  lineageMessage("已删除候选论文。请重新运行创新溯源。");
 };
 lineageElement("paperLineageList").onclick = event => {
   const button = event.target.closest("[data-lineage-select]");
@@ -194,7 +199,7 @@ function drawPaperLineage() {
   }
 }
 function lineageTick(time) {
-  if (!lineageReducedMotion.matches && !lineageState.dragging && !document.hidden && lineageElement("project").classList.contains("active") && time - lineageState.frame > 32) {
+  if (!lineageReducedMotion.matches && !lineageState.dragging && !document.hidden && lineageElement("insight").classList.contains("active") && !lineageElement("insightLineagePanel").classList.contains("hidden") && time - lineageState.frame > 32) {
     lineageState.yaw += .003;
     lineageState.frame = time;
     drawPaperLineage();

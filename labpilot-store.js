@@ -19,6 +19,7 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
     CREATE TABLE IF NOT EXISTS analyses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, experiment_id TEXT NOT NULL, created_at TEXT NOT NULL, source TEXT NOT NULL, mode TEXT NOT NULL, scope TEXT NOT NULL, question TEXT NOT NULL, model TEXT NOT NULL, record_refs TEXT NOT NULL, image_refs TEXT NOT NULL, record_digest TEXT NOT NULL, answer TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '待核验');
     CREATE INDEX IF NOT EXISTS analyses_user_project ON analyses(user_id, experiment_id, created_at DESC);
   `);
+  if (!db.prepare("PRAGMA table_info(analyses)").all().some(column => column.name === "lineage_json")) db.exec("ALTER TABLE analyses ADD COLUMN lineage_json TEXT NOT NULL DEFAULT ''");
   const publicUser = user => user ? ({ id: user.id, username: user.username, email: user.email, org: user.org }) : null;
   async function hashPassword(password, salt) { return (await scrypt(password, salt, 64)).toString("hex"); }
   function tokenHash(token) { return crypto.createHash("sha256").update(token).digest("hex"); }
@@ -78,13 +79,13 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
   }
   function addAnalysis(userId, item) {
     const id = crypto.randomUUID(), now = new Date().toISOString();
-    const row = { id, experimentId: String(item.experimentId || ""), createdAt: now, source: String(item.source || "qwen"), mode: String(item.mode || "review"), scope: String(item.scope || "project"), question: String(item.question || ""), model: String(item.model || ""), recordRefs: item.recordRefs || [], imageRefs: item.imageRefs || [], recordDigest: String(item.recordDigest || ""), answer: String(item.answer || ""), note: "", status: "待核验" };
+    const row = { id, experimentId: String(item.experimentId || ""), createdAt: now, source: String(item.source || "qwen"), mode: String(item.mode || "review"), scope: String(item.scope || "project"), question: String(item.question || ""), model: String(item.model || ""), recordRefs: item.recordRefs || [], imageRefs: item.imageRefs || [], recordDigest: String(item.recordDigest || ""), answer: String(item.answer || ""), lineage: item.lineage || null, note: "", status: "待核验" };
     if (!row.experimentId || !row.answer || row.answer.length > 200_000) throw Object.assign(new Error("分析结果无效。"), { status: 400 });
-    db.prepare("INSERT INTO analyses(id,user_id,experiment_id,created_at,source,mode,scope,question,model,record_refs,image_refs,record_digest,answer,note,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(id,userId,row.experimentId,now,row.source,row.mode,row.scope,row.question,row.model,JSON.stringify(row.recordRefs),JSON.stringify(row.imageRefs),row.recordDigest,row.answer,row.note,row.status);
+    db.prepare("INSERT INTO analyses(id,user_id,experiment_id,created_at,source,mode,scope,question,model,record_refs,image_refs,record_digest,answer,note,status,lineage_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(id,userId,row.experimentId,now,row.source,row.mode,row.scope,row.question,row.model,JSON.stringify(row.recordRefs),JSON.stringify(row.imageRefs),row.recordDigest,row.answer,row.note,row.status,JSON.stringify(row.lineage));
     return row;
   }
   function listAnalyses(userId, experimentId) {
-    return db.prepare("SELECT * FROM analyses WHERE user_id=? AND experiment_id=? ORDER BY created_at DESC LIMIT 100").all(userId,experimentId).map(row => ({ id:row.id, experimentId:row.experiment_id, createdAt:row.created_at, source:row.source, mode:row.mode, scope:row.scope, question:row.question, model:row.model, recordRefs:JSON.parse(row.record_refs), imageRefs:JSON.parse(row.image_refs), recordDigest:row.record_digest, answer:row.answer, note:row.note, status:row.status }));
+    return db.prepare("SELECT * FROM analyses WHERE user_id=? AND experiment_id=? ORDER BY created_at DESC LIMIT 100").all(userId,experimentId).map(row => ({ id:row.id, experimentId:row.experiment_id, createdAt:row.created_at, source:row.source, mode:row.mode, scope:row.scope, question:row.question, model:row.model, recordRefs:JSON.parse(row.record_refs), imageRefs:JSON.parse(row.image_refs), recordDigest:row.record_digest, answer:row.answer, lineage:row.lineage_json ? JSON.parse(row.lineage_json) : null, note:row.note, status:row.status }));
   }
   function updateAnalysis(userId,id,{ note,status }) {
     const existing = db.prepare("SELECT id FROM analyses WHERE user_id=? AND id=?").get(userId,id);
