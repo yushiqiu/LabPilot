@@ -136,8 +136,8 @@ const agentModes = {
   },
   lineage: {
     label: "创新溯源 Agent",
-    question: "结合当前研究 idea 和实验现象，哪些候选创新点可能受到已录入论文的启发？请指出关联依据和需要核对的地方。",
-    status: "正在整理创新点与参考论文关系...",
+    question: "结合当前研究 Idea 和实验现象，自动检索相关论文，匹配参考文献、创新建议与相关技术，并说明依据和验证方法。",
+    status: "正在检索论文并整理知识关联...",
   },
 };
 
@@ -301,7 +301,7 @@ function getProject() {
     agentMode: activeAgentMode,
     agentLabel: agentModes[activeAgentMode]?.label || "实验分析 Agent",
     ...(typeof versionsFor === "function" ? { versions: versionsFor(), selectedVersion: activeVersion } : {}),
-    ...(typeof currentExperiment === "function" ? { metricDefinitions: currentExperiment().metricDefinitions || [], referencePapers: currentExperiment().referencePapers || [] } : {}),
+    ...(typeof currentExperiment === "function" ? { metricDefinitions: currentExperiment().metricDefinitions || [] } : {}),
   };
 }
 
@@ -1033,7 +1033,7 @@ function setAgentMode(mode) {
   activeAgentMode = agentModes[mode] ? mode : "review";
   if (activeAgentMode !== "lineage" && typeof clearInsightLineage === "function") clearInsightLineage();
   els.agentModes.forEach((item) => item.classList.toggle("active", item.dataset.agentMode === activeAgentMode));
-  document.getElementById("paperCatalog").classList.toggle("hidden", activeAgentMode !== "lineage");
+  document.getElementById("lineageSearchNote").classList.toggle("hidden", activeAgentMode !== "lineage");
   if (typeof syncInsightLineageVisibility === "function") syncInsightLineageVisibility();
   document.getElementById("agentQuestion").value = agentModes[activeAgentMode].question;
   els.insightStatus.textContent = `已切换为${agentModes[activeAgentMode].label}。`;
@@ -1249,7 +1249,7 @@ function renderInsightFocus() {
 }
 
 function buildLocalAgentText(errorMessage) {
-  if (activeAgentMode === "lineage") return `1. 论文溯源未完成\n模型调用失败：${errorMessage}。当前没有经过模型输出并核对的创新点—论文关系。\n\n2. 可继续操作\n检查模型连接，录入候选论文标题与链接，再重新运行“创新溯源”。平台不会在本地演示输出中编造参考论文。`;
+  if (activeAgentMode === "lineage") return `1. 文献关联未完成\n${errorMessage}。本次没有生成可核对的参考文献—创新建议—技术关系。\n\n2. 可继续操作\n检查论文标题、研究 Idea 和模型连接后重新运行。平台不会在本地演示输出中编造论文。`;
   const focus = window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding : null;
   if (focus) return `1. 已记录的现象\n${focus.observation}\n\n2. 证据范围\n本地演示输出仅依据「${focus.title}」关联的 ${focus.evidence.length} 条记录。${focus.limits.join("；")}\n\n3. 待验证解释\n${focus.hypothesis}\n\n4. 下一步验证\n${focus.plan}\n\n模型接口暂不可用：${errorMessage}。以上为已保存的规则计算与候选解释，不是模型生成的结论。`;
   const { claims } = getEvidenceModel();

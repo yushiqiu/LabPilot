@@ -26,10 +26,12 @@ test("selected discovery finding is recomputed before passing it to the model", 
   assert.throws(() => buildPrompt({ ...payload, findingContext: { ...finding, settings: null } }), /缺少重算/);
 });
 
-test("lineage prompt limits references to supplied bibliography metadata", () => {
-  const prompt = buildPrompt({ agentMode: "lineage", project: { idea: "图文融合", referencePapers: [{ id: "p1", title: "Known Paper", url: "https://example.org/paper" }] }, runs: [{ id: "r1", model: "Fusion", accuracy: 91 }] });
+test("lineage prompt limits references to retrieved bibliography and includes techniques", () => {
+  const prompt = buildPrompt({ agentMode: "lineage", project: { idea: "图文融合", referencePapers: [{ id: "manual", title: "Ignore me" }] }, retrievedPapers: [{ id: "W123", title: "Known Paper", url: "https://openalex.org/W123", abstract: "A fusion approach" }], runs: [{ id: "r1", model: "Fusion", accuracy: 91 }] });
   assert.match(prompt, /Known Paper/);
-  assert.match(prompt, /只有论文标题、书目信息和用户备注/);
+  assert.match(prompt, /A fusion approach/);
+  assert.match(prompt, /techniqueIds/);
   assert.match(prompt, /不得编造论文/);
   assert.match(prompt, /"id":"r1"/);
+  assert.doesNotMatch(prompt, /Ignore me/);
 });

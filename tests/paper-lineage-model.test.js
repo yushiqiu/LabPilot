@@ -44,3 +44,13 @@ test("unlisted paper references become an explicit source gap", () => {
   assert.match(lineageText(result), /待补充来源/);
   assert.throws(() => parseAgentLineage("not JSON", [], []), /未返回可解析/);
 });
+
+test("retrieved papers, suggestions and techniques form three node types without invented IDs", () => {
+  const raw = JSON.stringify({ summary: "检索摘要", techniques: [{ id: "t1", name: "Cross Attention", description: "摘要提及" }], points: [{ title: "改进融合", sourcePaperIds: ["W123", "fabricated"], techniqueIds: ["t1", "unknown"], sourceReason: "待核对", recordIds: ["r1"] }] });
+  const result = parseAgentLineage(raw, [{ id: "W123", title: "Verified title", url: "https://doi.org/10.1234/test", abstract: "Abstract" }], [{ id: "r1" }]);
+  const mapped = graph({ referencePapers: result.papers, innovationPoints: result.points, techniques: result.techniques });
+  assert.deepEqual(mapped.nodes.map(node => node.type), ["paper", "point", "technique"]);
+  assert.deepEqual(mapped.edges, [{ from: "paper:W123", to: "point:agent-0" }, { from: "point:agent-0", to: "technique:t1" }]);
+  assert.match(lineageText(result), /Cross Attention/);
+  assert.doesNotMatch(lineageText(result), /fabricated|unknown/);
+});

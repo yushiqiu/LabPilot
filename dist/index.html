@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261103-account" />
+    <link rel="stylesheet" href="./styles.css?v=20261107-lineage" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -655,12 +655,7 @@
                 <label><input id="agentStrictEvidence" type="checkbox" checked /> 标注证据不足</label>
                 <label><input id="agentActionable" type="checkbox" checked /> 输出可执行实验</label>
               </div>
-              <div id="paperCatalog" class="paper-catalog hidden">
-                <div class="paper-catalog-head"><strong>候选参考论文</strong><button id="addReferencePaper" class="text-button" type="button">添加论文</button></div>
-                <p>Agent 只会从这里选择来源。可填写论文链接或 DOI；仅凭标题和备注生成的关联需要核对原文。</p>
-                <div id="paperCatalogList"></div>
-                <p id="paperCatalogStatus" class="help-text" role="status"></p>
-              </div>
+              <p id="lineageSearchNote" class="help-text hidden">运行创新溯源时，将论文标题与研究 Idea 用于 OpenAlex 书目检索，再由 Agent 匹配参考文献、创新建议和相关技术。结果需核对论文原文。</p>
               <div class="image-preview" id="imagePreview">
                 <div>
                   <strong>当前实验暂无图像材料</strong>
@@ -683,12 +678,12 @@
             </section>
             <section class="panel paper-lineage-panel hidden" id="insightLineagePanel" aria-labelledby="paperLineageTitle">
               <div class="panel-heading paper-lineage-heading">
-                <div><p class="eyebrow">RESEARCH ORIGINS</p><h2 id="paperLineageTitle">创新点 · 参考论文链</h2><p>Agent 根据已录入的候选论文整理可能的启发关系，关联理由仍需阅读原文核对。</p></div>
+                <div><p class="eyebrow">RESEARCH ORIGINS</p><h2 id="paperLineageTitle">文献 · 创新 · 技术</h2><p>从检索到的论文出发，查看创新建议与相关技术的可能联系；关联需阅读原文核对。</p></div>
               </div>
               <div class="paper-lineage-layout">
                 <div class="paper-lineage-stage" id="paperLineageStage">
-                  <canvas id="paperLineageCanvas" aria-label="AI 分析的创新点与参考论文关系图，可用右侧列表访问所有节点"></canvas>
-                  <div class="paper-lineage-stage-top"><span class="paper-lineage-key"><i></i> 参考论文</span><span class="paper-lineage-key point"><i></i> 候选创新点</span></div>
+                  <canvas id="paperLineageCanvas" aria-label="AI 分析的论文、创新建议与相关技术关系图，可用右侧列表访问所有节点"></canvas>
+                  <div class="paper-lineage-stage-top"><span class="paper-lineage-key"><i></i> 参考论文</span><span class="paper-lineage-key point"><i></i> 创新建议</span><span class="paper-lineage-key technique"><i></i> 相关技术</span></div>
                   <p id="paperLineageEmpty" class="paper-lineage-empty">运行“创新溯源”后，研究脉络会在这里展开。</p>
                   <span class="paper-lineage-hint">拖动旋转 · 点击论文打开来源</span>
                 </div>
@@ -812,19 +807,6 @@
         <button class="primary-button" type="submit">创建验证任务</button>
       </form>
     </dialog>
-    <dialog id="paperLineageDialog" class="import-dialog research-dialog" aria-labelledby="paperLineageDialogTitle">
-      <form id="paperLineageForm">
-        <div class="panel-heading"><div><p class="eyebrow">RESEARCH ORIGINS</p><h2 id="paperLineageDialogTitle">添加参考论文</h2></div><button id="closePaperLineageDialog" class="secondary-button" type="button">关闭</button></div>
-        <div id="paperLineagePaperFields" class="form-grid">
-          <label class="full"><span>论文标题</span><input id="lineagePaperTitle" maxlength="240" required /></label>
-          <label class="full"><span>论文链接或 DOI</span><input id="lineagePaperUrl" maxlength="600" required placeholder="https://… 或 doi:10.…" /></label>
-          <label><span>作者 / 年份（选填）</span><input id="lineagePaperMeta" maxlength="160" placeholder="例如：作者，2024" /></label>
-          <label><span>启发点（选填）</span><input id="lineagePaperNote" maxlength="300" placeholder="这篇论文给了什么启发" /></label>
-        </div>
-        <p id="paperLineageFormStatus" class="help-text" role="status"></p>
-        <button id="savePaperLineage" class="primary-button" type="submit">保存论文</button>
-      </form>
-    </dialog>
     <dialog id="runDetailDialog" class="import-dialog research-dialog" aria-labelledby="runDetailTitle">
       <div class="panel-heading"><div><p class="eyebrow">RUN RECORD</p><h2 id="runDetailTitle">实验记录</h2></div><button id="closeRunDetail" class="secondary-button" type="button">关闭</button></div>
       <div id="runDetailBody"></div>
@@ -881,15 +863,15 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261102-report-preview"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261103-no-legacy"></script>
+    <script src="./app.js?v=20261107-lineage"></script>
     <script src="./experiment-management.js?v=20261103-no-legacy"></script>
     <script src="./version-management.js?v=20261022"></script>
     <script src="./metric-management.js?v=20261022"></script>
     <script src="./discovery-engine.js?v=20261022-metrics"></script>
     <script src="./verification-workflow.js?v=20261105"></script>
     <script src="./data-discovery.js?v=20261103-discovery"></script>
-    <script src="./paper-lineage-model.js?v=20261107"></script>
-    <script src="./paper-lineage.js?v=20261107"></script>
+    <script src="./paper-lineage-model.js?v=20261107-knowledge"></script>
+    <script src="./paper-lineage.js?v=20261107-knowledge"></script>
     <script src="./research-workspace.js?v=20261102-evidence-report"></script>
     <script src="./landing.js?v=20261102-page-snap"></script>
     <script src="./story-particles.js?v=20261102-chart-labels"></script>

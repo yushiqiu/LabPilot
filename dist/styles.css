@@ -1556,16 +1556,6 @@ tbody tr:hover {
 #verificationDialog textarea { width: 100%; min-height: 88px; resize: vertical; }
 
 .paper-lineage-panel { grid-column: 1 / -1; margin-top: 0; padding: 26px; }
-.paper-catalog { margin: 15px 0; padding: 15px; border: 1px solid #dfd5c7; border-radius: 10px; background: #f8f3ea; }
-.paper-catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.paper-catalog-head strong { font-size: 14px; color: #253247; }
-.paper-catalog > p { margin: 7px 0 11px; color: #6a7787; font-size: 12px; line-height: 1.6; }
-#paperCatalogList { display: grid; gap: 7px; max-height: 230px; overflow: auto; }
-.paper-catalog-item { display: flex; align-items: center; gap: 4px; padding: 9px 10px; border: 1px solid #e5d9c9; border-radius: 8px; background: #fffdf8; }
-.paper-catalog-item > div { min-width: 0; flex: 1; }
-.paper-catalog-item strong,.paper-catalog-item small { display: block; overflow-wrap: anywhere; }
-.paper-catalog-item strong { color: #233046; font-size: 12px; }
-.paper-catalog-item small { margin-top: 3px; color: #8a7966; font-size: 11px; }
 .paper-lineage-heading { align-items: end; gap: 20px; margin-bottom: 22px; }
 .paper-lineage-heading .eyebrow { margin: 0 0 8px; color: #9c713a; font-size: 11px; letter-spacing: .18em; font-weight: 700; }
 .paper-lineage-heading h2 { font-family: "Noto Serif SC", "Songti SC", serif; font-size: 29px; font-weight: 600; }
@@ -1578,11 +1568,12 @@ tbody tr:hover {
 .paper-lineage-key { display: inline-flex; align-items: center; gap: 7px; }
 .paper-lineage-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9bcac2; box-shadow: 0 0 10px #9bcac280; }
 .paper-lineage-key.point i { background: #d9b477; box-shadow: 0 0 10px #d9b47780; }
+.paper-lineage-key.technique i { background: #a6b1e3; box-shadow: 0 0 10px #a6b1e380; }
 .paper-lineage-hint { position: absolute; right: 21px; bottom: 19px; z-index: 1; color: #a7b9c5; font-size: 11px; letter-spacing: .08em; pointer-events: none; }
 .paper-lineage-empty { position: absolute; top: 50%; left: 50%; z-index: 1; width: min(80%, 330px); margin: 0; transform: translate(-50%, -50%); color: #e7e0d3; font-family: "Noto Serif SC", "Songti SC", serif; font-size: clamp(21px, 2.3vw, 30px); line-height: 1.55; text-align: center; pointer-events: none; }
 .paper-lineage-empty[hidden] { display: none; }
 .paper-lineage-sidebar { display: flex; flex-direction: column; min-width: 0; max-height: 590px; padding: 24px; }
-.paper-lineage-detail { min-height: 215px; padding-bottom: 18px; border-bottom: 1px solid #e2d7c9; }
+.paper-lineage-detail { min-height: 215px; max-height: 290px; overflow: auto; padding: 0 6px 18px 0; border-bottom: 1px solid #e2d7c9; }
 .paper-lineage-detail-kicker { color: #9a6f3b; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
 .paper-lineage-detail h3 { margin: 10px 0; color: #17263a; font-family: "Noto Serif SC", "Songti SC", serif; font-size: 22px; line-height: 1.4; overflow-wrap: anywhere; }
 .paper-lineage-detail p { margin: 8px 0; color: #657285; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
@@ -1606,12 +1597,7 @@ tbody tr:hover {
 .paper-lineage-list-item strong { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .paper-lineage-list-dot { width: 8px; height: 8px; border-radius: 50%; background: #7ab5ab; }
 .paper-lineage-list-dot.point { background: #c39a58; }
-.paper-lineage-paper-picker { margin: 16px 0; padding: 11px 14px; border: 1px solid #dfd5c8; border-radius: 9px; }
-.paper-lineage-paper-picker legend { padding: 0 5px; color: #576578; font-size: 12px; }
-#lineagePaperChoices { display: grid; gap: 8px; max-height: 200px; overflow: auto; }
-#lineagePaperChoices label { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; }
-#lineagePaperChoices input { margin-top: 3px; accent-color: #307e75; }
-#paperLineageDialog textarea { min-height: 85px; resize: vertical; }
+.paper-lineage-list-dot.technique { background: #9eade3; }
 @media (max-width: 950px) { .paper-lineage-layout { grid-template-columns: 1fr; } .paper-lineage-stage { height: 390px; } .paper-lineage-sidebar { max-height: none; } .paper-lineage-list { max-height: 350px; } }
 @media (max-width: 600px) { .paper-lineage-panel { padding: 16px; } .paper-lineage-heading { align-items: flex-start; flex-direction: column; } .paper-lineage-stage { height: 320px; } .paper-lineage-sidebar { padding: 17px; } }
 @media (prefers-reduced-motion: reduce) { .paper-lineage-list-item { transition: none; } }
