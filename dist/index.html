@@ -452,6 +452,26 @@
               </label>
             </div>
           </section>
+          <section class="panel paper-lineage-panel" aria-labelledby="paperLineageTitle">
+            <div class="panel-heading paper-lineage-heading">
+              <div><p class="eyebrow">RESEARCH ORIGINS</p><h2 id="paperLineageTitle">参考论文链</h2><p>把创新点与启发它的论文连起来，沿着来源回看研究思路。</p></div>
+              <div class="toolbar-actions"><button id="addReferencePaper" class="secondary-button" type="button">添加论文</button><button id="addInnovationPoint" class="primary-button" type="button">添加创新点</button></div>
+            </div>
+            <div class="paper-lineage-layout">
+              <div class="paper-lineage-stage" id="paperLineageStage">
+                <canvas id="paperLineageCanvas" aria-label="参考论文与创新点的球形关系图，可用右侧列表访问所有节点"></canvas>
+                <div class="paper-lineage-stage-top"><span class="paper-lineage-key"><i></i> 参考论文</span><span class="paper-lineage-key point"><i></i> 创新点</span></div>
+                <p id="paperLineageEmpty" class="paper-lineage-empty">从一篇影响你研究想法的论文开始。</p>
+                <span class="paper-lineage-hint">拖动旋转 · 点击节点查看关系</span>
+              </div>
+              <div class="paper-lineage-sidebar">
+                <div id="paperLineageDetail" class="paper-lineage-detail" aria-live="polite"></div>
+                <div class="paper-lineage-list-head"><strong>关系索引</strong><span id="paperLineageCount"></span></div>
+                <div id="paperLineageList" class="paper-lineage-list"></div>
+              </div>
+            </div>
+            <p id="paperLineageStatus" class="help-text" role="status"></p>
+          </section>
         </section>
 
         <section id="runs" class="view">
@@ -783,6 +803,27 @@
         <button class="primary-button" type="submit">创建验证任务</button>
       </form>
     </dialog>
+    <dialog id="paperLineageDialog" class="import-dialog research-dialog" aria-labelledby="paperLineageDialogTitle">
+      <form id="paperLineageForm">
+        <div class="panel-heading"><div><p class="eyebrow">RESEARCH ORIGINS</p><h2 id="paperLineageDialogTitle">添加参考论文</h2></div><button id="closePaperLineageDialog" class="secondary-button" type="button">关闭</button></div>
+        <div id="paperLineagePaperFields" class="form-grid">
+          <label class="full"><span>论文标题</span><input id="lineagePaperTitle" maxlength="240" required /></label>
+          <label class="full"><span>论文链接或 DOI</span><input id="lineagePaperUrl" maxlength="600" placeholder="https://… 或 doi:10.…" /></label>
+          <label><span>作者 / 年份（选填）</span><input id="lineagePaperMeta" maxlength="160" placeholder="例如：作者，2024" /></label>
+          <label><span>启发点（选填）</span><input id="lineagePaperNote" maxlength="300" placeholder="这篇论文给了什么启发" /></label>
+        </div>
+        <div id="paperLineagePointFields" class="hidden">
+          <div class="form-grid">
+            <label class="full"><span>创新点名称</span><input id="lineagePointTitle" maxlength="120" /></label>
+            <label class="full"><span>你的改进思路</span><textarea id="lineagePointDescription" rows="3" maxlength="1000" placeholder="说明借鉴了什么，以及自己的改动"></textarea></label>
+            <label><span>关联验证版本（选填）</span><select id="lineagePointVersion"></select></label>
+          </div>
+          <fieldset class="paper-lineage-paper-picker"><legend>参考了哪些论文</legend><div id="lineagePaperChoices"></div></fieldset>
+        </div>
+        <p id="paperLineageFormStatus" class="help-text" role="status"></p>
+        <button id="savePaperLineage" class="primary-button" type="submit">保存论文</button>
+      </form>
+    </dialog>
     <dialog id="runDetailDialog" class="import-dialog research-dialog" aria-labelledby="runDetailTitle">
       <div class="panel-heading"><div><p class="eyebrow">RUN RECORD</p><h2 id="runDetailTitle">实验记录</h2></div><button id="closeRunDetail" class="secondary-button" type="button">关闭</button></div>
       <div id="runDetailBody"></div>
@@ -846,6 +887,8 @@
     <script src="./discovery-engine.js?v=20261022-metrics"></script>
     <script src="./verification-workflow.js?v=20261105"></script>
     <script src="./data-discovery.js?v=20261103-discovery"></script>
+    <script src="./paper-lineage-model.js?v=20261107"></script>
+    <script src="./paper-lineage.js?v=20261107"></script>
     <script src="./research-workspace.js?v=20261102-evidence-report"></script>
     <script src="./landing.js?v=20261102-page-snap"></script>
     <script src="./story-particles.js?v=20261102-chart-labels"></script>

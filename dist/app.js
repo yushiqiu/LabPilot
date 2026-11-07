@@ -428,6 +428,7 @@ function switchView(target) {
   els.pageEyebrow.classList.toggle("hidden", !eyebrow);
   els.pageTitle.textContent = title;
   if (target === "profile") renderProfile();
+  if (target === "project" && typeof renderPaperLineage === "function") renderPaperLineage();
   if (target === "insight" && typeof renderInsightFocus === "function") renderInsightFocus();
   if (target === "insight" && typeof loadAnalysisHistory === "function" && typeof workspaceReady !== "undefined" && workspaceReady) loadAnalysisHistory();
   if (target === "evidence") renderEvidenceChain();
@@ -1408,6 +1409,12 @@ function generateReport(options = {}) {
     const review = entry.verification && typeof VerificationWorkflow !== "undefined" ? VerificationWorkflow.evaluate(entry, runs, project) : null;
     return `- ${entry.finding?.title || "未命名线索"}（${review?.label || (entry.planned ? "验证计划待执行" : "待验证")}）：${entry.finding?.observation || "暂无现象描述"}${review ? `；${review.detail}；新证据记录：${review.refs.join("、") || "尚无"}` : ""}`;
   }).join("\n");
+  const lineage = experiments.find(item => item.id === activeExperimentId);
+  const referenceSummary = (lineage?.innovationPoints || []).map(point => {
+    const sources = (point.paperIds || []).map(id => (lineage.referencePapers || []).find(paper => paper.id === id)).filter(Boolean);
+    const version = (lineage.versions || []).find(item => item.id === point.versionId);
+    return `- ${point.title}${version ? `（${version.name}）` : ""}：${point.description || "未填写改进思路"}\n  参考：${sources.length ? sources.map(paper => `${paper.title}${paper.url ? `（${paper.url}）` : ""}`).join("；") : "尚未关联论文"}`;
+  }).join("\n");
 
   els.reportText.value = `# ${project.experimentName}
 
@@ -1422,6 +1429,9 @@ function generateReport(options = {}) {
 
 本实验围绕以下 idea 展开：
 ${project.idea}
+
+### 参考论文与创新点
+${referenceSummary || "尚未建立参考论文链。论文来源需由研究者录入并核对，平台不会根据标题推断论文内容。"}
 
 ## 2. 实验分组
 本项目共归档 ${runs.length} 条实验记录。以下汇总仅展示已记录的数值；缺失指标不作推断。
@@ -1697,6 +1707,7 @@ function rerenderAll() {
   renderTable();
   renderMetrics();
   renderExperimentList();
+  if (typeof renderPaperLineage === "function") renderPaperLineage();
   renderProfile();
   renderImageMaterials();
   renderEvidenceChain();
