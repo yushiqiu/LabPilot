@@ -2117,11 +2117,11 @@ button[aria-busy="true"]::before {
 .agent-orbit .agent-mode:hover .agent-portrait, .agent-orbit .agent-mode:focus-visible .agent-portrait { filter: drop-shadow(0 10px 9px rgba(38,45,54,.16)); }
 .agent-orbit .agent-mode:focus-visible { outline: 2px solid #278078; outline-offset: 4px; border-radius: 12px; }
 .agent-orbit .agent-portrait { display: block; width: 91px; height: 152px; background: url('./assets/agent-characters-2d.png') 0 0 / 500% 100% no-repeat; filter: drop-shadow(0 8px 6px rgba(38,45,54,.10)); }
-.agent-orbit .agent-portrait-review { transform: translateX(-10px); }
-.agent-orbit .agent-portrait-reviewer { background-position: 25% 0; transform: translateX(-5px); }
-.agent-orbit .agent-portrait-roadmap { background-position: 50% 0; transform: translateX(2px); }
-.agent-orbit .agent-portrait-evidence { background-position: 75% 0; }
-.agent-orbit .agent-portrait-lineage { background-position: 100% 0; transform: translateX(9px); }
+.agent-orbit .agent-portrait-review { transform: translateX(-12px); }
+.agent-orbit .agent-portrait-reviewer { background-position: 25% 0; transform: translateX(-7px); }
+.agent-orbit .agent-portrait-roadmap { background-position: 50% 0; transform: translateX(1px); }
+.agent-orbit .agent-portrait-evidence { background-position: 75% 0; transform: translateX(7px); }
+.agent-orbit .agent-portrait-lineage { background-position: 100% 0; transform: translateX(10px); }
 .agent-orbit .agent-mode strong { display: inline-block; margin: 0; padding: 6px 10px; border: 1px solid rgba(221,207,185,.8); border-radius: 999px; background: rgba(255,253,248,.9); color: #334054; font-family: 'IBM Plex Sans SC', sans-serif; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; box-shadow: 0 3px 10px rgba(51,47,41,.05); }
 .agent-orbit .agent-mode.active strong { border-color: #1f2937; background: #1f2937; color: #fffdf8; }
 .agent-orbit .agent-mode .agent-mode-description { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -2152,10 +2152,11 @@ button[aria-busy="true"]::before {
   .agent-orbit-core { width: 96px; height: 96px; }
   .agent-orbit .agent-mode { width: 92px; }
   .agent-orbit .agent-portrait { width: 69px; height: 115px; }
-  .agent-orbit .agent-portrait-review { transform: translateX(-8px); }
-  .agent-orbit .agent-portrait-reviewer { transform: translateX(-4px); }
+  .agent-orbit .agent-portrait-review { transform: translateX(-9px); }
+  .agent-orbit .agent-portrait-reviewer { transform: translateX(-5px); }
   .agent-orbit .agent-portrait-roadmap { transform: translateX(1px); }
-  .agent-orbit .agent-portrait-lineage { transform: translateX(7px); }
+  .agent-orbit .agent-portrait-evidence { transform: translateX(5px); }
+  .agent-orbit .agent-portrait-lineage { transform: translateX(8px); }
   .agent-orbit .agent-mode strong { padding: 4px 6px; font-size: 10px; }
   .agent-orbit-controls { gap: 6px; padding: 9px 11px; }
   .insight-materials-row { grid-template-columns: 1fr; }
