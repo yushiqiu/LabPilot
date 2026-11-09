@@ -1054,6 +1054,13 @@ function getAgentConfig() {
   };
 }
 
+function refreshAgentSettingsSummary() {
+  const enabled = [els.agentUseImages, els.agentStrictEvidence, els.agentActionable].filter(input => input.checked).length;
+  document.getElementById("agentSettingsSummary").textContent = `${els.agentDepth.value} · ${els.agentFormat.value} · ${els.agentStage.value} · ${enabled} 项偏好`;
+}
+[els.agentDepth, els.agentFormat, els.agentStage, els.agentUseImages, els.agentStrictEvidence, els.agentActionable].forEach(control => control.addEventListener("change", refreshAgentSettingsSummary));
+refreshAgentSettingsSummary();
+
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, "&amp;")

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261109-orbit4" />
+    <link rel="stylesheet" href="./styles.css?v=20261109-settings" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -628,47 +628,52 @@
                 </div>
               </div>
               <label class="question-box">
-                <span>自定义任务目标</span>
-                <textarea id="agentQuestion" rows="4">当前实验结果是否足以支撑论文 idea？下一轮实验应该补哪些对比和消融？</textarea>
+                <span>本次想分析什么</span>
+                <textarea id="agentQuestion" rows="3">当前实验结果是否足以支撑论文 idea？下一轮实验应该补哪些对比和消融？</textarea>
               </label>
               <div id="insightFocus" class="insight-focus" hidden></div>
-              <div class="agent-config">
-                <label>
-                  <span>分析深度</span>
-                  <select id="agentDepth">
-                    <option value="快速判断">快速判断</option>
-                    <option value="标准分析" selected>标准分析</option>
-                    <option value="深度复盘">深度复盘</option>
-                  </select>
-                </label>
-                <label>
-                  <span>输出形式</span>
-                  <select id="agentFormat">
-                    <option value="结构化卡片" selected>结构化卡片</option>
-                    <option value="论文实验段落">论文实验段落</option>
-                    <option value="下一轮实验清单">下一轮实验清单</option>
-                    <option value="答辩问答">答辩问答</option>
-                  </select>
-                </label>
-                <label>
-                  <span>关注指标</span>
-                  <input id="agentMetrics" value="Accuracy, F1, Params, FLOPs, latency" />
-                </label>
-                <label>
-                  <span>实验阶段</span>
-                  <select id="agentStage">
-                    <option value="开题探索">开题探索</option>
-                    <option value="实验补强" selected>实验补强</option>
-                    <option value="论文撰写">论文撰写</option>
-                    <option value="答辩准备">答辩准备</option>
-                  </select>
-                </label>
-              </div>
-              <div class="agent-toggles" aria-label="Agent 输出偏好">
-                <label><input id="agentUseImages" type="checkbox" checked /> 结合图像结果</label>
-                <label><input id="agentStrictEvidence" type="checkbox" checked /> 标注证据不足</label>
-                <label><input id="agentActionable" type="checkbox" checked /> 输出可执行实验</label>
-              </div>
+              <details class="agent-settings" id="agentSettings">
+                <summary><span class="agent-settings-name">分析设置</span><span class="agent-settings-summary" id="agentSettingsSummary">标准分析 · 结构化卡片 · 实验补强</span><span class="agent-settings-chevron" aria-hidden="true">⌄</span></summary>
+                <div class="agent-settings-body">
+                  <div class="agent-config">
+                    <label>
+                      <span>分析深度</span>
+                      <select id="agentDepth">
+                        <option value="快速判断">快速判断</option>
+                        <option value="标准分析" selected>标准分析</option>
+                        <option value="深度复盘">深度复盘</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>输出形式</span>
+                      <select id="agentFormat">
+                        <option value="结构化卡片" selected>结构化卡片</option>
+                        <option value="论文实验段落">论文实验段落</option>
+                        <option value="下一轮实验清单">下一轮实验清单</option>
+                        <option value="答辩问答">答辩问答</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>关注指标</span>
+                      <input id="agentMetrics" value="Accuracy, F1, Params, FLOPs, latency" />
+                    </label>
+                    <label>
+                      <span>实验阶段</span>
+                      <select id="agentStage">
+                        <option value="开题探索">开题探索</option>
+                        <option value="实验补强" selected>实验补强</option>
+                        <option value="论文撰写">论文撰写</option>
+                        <option value="答辩准备">答辩准备</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="agent-toggles" aria-label="分析偏好">
+                    <label><input id="agentUseImages" type="checkbox" checked /> 结合图像结果</label>
+                    <label><input id="agentStrictEvidence" type="checkbox" checked /> 标注证据不足</label>
+                    <label><input id="agentActionable" type="checkbox" checked /> 输出可执行实验</label>
+                  </div>
+                </div>
+              </details>
               <p id="lineageSearchNote" class="help-text hidden">运行创新溯源时，将论文标题与研究 Idea 用于 OpenAlex 书目检索，再由 Agent 匹配参考文献、创新建议和相关技术。结果需核对论文原文。</p>
               <div class="insight-materials-row">
                 <div class="image-preview" id="imagePreview">
@@ -876,7 +881,7 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261102-report-preview"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261109-orbit2"></script>
+    <script src="./app.js?v=20261109-settings"></script>
     <script src="./agent-orbit.js?v=20261109-orbit3"></script>
     <script src="./experiment-management.js?v=20261103-no-legacy"></script>
     <script src="./version-management.js?v=20261022"></script>

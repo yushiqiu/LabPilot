@@ -2163,4 +2163,40 @@ button[aria-busy="true"]::before {
   .insight-materials-row #manageInsightImages { min-height: 38px; }
 }
 
+/* Keep the research prompt prominent; settings and source material recede until needed. */
+#insight .question-box { margin: 0 0 16px; }
+#insight .question-box > span { display: block; margin-bottom: 8px; color: #334255; font-size: 13px; font-weight: 700; }
+#insight .question-box textarea { width: 100%; min-height: 82px; padding: 13px 15px; border: 1px solid #e1d6c8; border-radius: 12px; background: #fffdf9; line-height: 1.7; resize: vertical; }
+.agent-settings { margin: 0 0 12px; border: 1px solid #e4dacd; border-radius: 12px; background: #fbf9f5; }
+.agent-settings > summary { display: flex; align-items: center; gap: 13px; min-height: 52px; padding: 11px 17px; cursor: pointer; list-style: none; }
+.agent-settings > summary::-webkit-details-marker { display: none; }
+.agent-settings-name { flex: 0 0 auto; color: #2b384b; font-size: 13px; font-weight: 700; }
+.agent-settings-summary { min-width: 0; overflow: hidden; color: #88909d; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.agent-settings-chevron { margin-left: auto; color: #9a774a; font-size: 21px; line-height: 1; transition: transform .2s ease; }
+.agent-settings[open] .agent-settings-chevron { transform: rotate(180deg); }
+.agent-settings[open] > summary { border-bottom: 1px solid #ebe1d5; }
+.agent-settings-body { padding: 18px; }
+.agent-settings .agent-config { gap: 16px 18px; margin: 0; }
+.agent-settings .agent-config label { min-width: 0; }
+.agent-settings .agent-config label > span { display: block; margin: 0 0 7px; color: #687488; font-size: 12px; font-weight: 600; }
+.agent-settings .agent-config select, .agent-settings .agent-config input { width: 100%; min-height: 43px; padding: 8px 11px; border: 1px solid #e1d7c9; border-radius: 8px; background: #fffefa; color: #26354a; font-size: 13px; }
+.agent-settings .agent-toggles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #ece3d7; }
+.agent-settings .agent-toggles label { min-width: 0; min-height: 40px; gap: 7px; padding: 7px 10px; border: 1px solid #e5dcd0; border-radius: 8px; background: #fffefa; color: #435267; font-size: 11px; font-weight: 600; line-height: 1.35; }
+.agent-settings .agent-toggles input { flex: 0 0 auto; accent-color: #547f77; }
+.insight-materials-row { display: flex; align-items: center; gap: 12px; min-height: 68px; margin-top: 0; padding: 9px 11px 9px 15px; border: 1px solid #e4dacd; border-radius: 12px; background: #fbf9f5; }
+.insight-materials-row .image-preview { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.insight-materials-row #manageInsightImages { align-self: center; min-width: 0; min-height: 38px; padding: 7px 13px; white-space: nowrap; }
+.insight-materials-row .insight-image-illustration { flex-basis: 51px; height: 34px; }
+.insight-materials-row .insight-image-illustration i { width: 26px; height: 31px; }
+.insight-materials-row .insight-image-illustration i:nth-child(2) { left: 11px; }
+.insight-materials-row .insight-image-illustration i:nth-child(3) { left: 22px; }
+@media (max-width: 600px) {
+  .agent-settings-body { padding: 14px; }
+  .agent-settings .agent-config { grid-template-columns: 1fr; }
+  .agent-settings .agent-toggles { grid-template-columns: 1fr; }
+  .insight-materials-row { flex-wrap: wrap; }
+  .insight-materials-row #manageInsightImages { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .agent-settings-chevron { transition: none; } }
+
 
