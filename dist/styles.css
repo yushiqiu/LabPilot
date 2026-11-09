@@ -2172,7 +2172,7 @@ button[aria-busy="true"]::before {
 .agent-settings > summary::-webkit-details-marker { display: none; }
 .agent-settings-name { flex: 0 0 auto; color: #2b384b; font-size: 13px; font-weight: 700; }
 .agent-settings-summary { min-width: 0; overflow: hidden; color: #88909d; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.agent-settings-chevron { margin-left: auto; color: #9a774a; font-size: 21px; line-height: 1; transition: transform .2s ease; }
+.agent-settings-chevron { flex: 0 0 20px; display: block; width: 20px; height: 20px; margin-left: auto; align-self: center; color: #9a774a; transform-origin: center; transition: transform .2s ease; }
 .agent-settings[open] .agent-settings-chevron { transform: rotate(180deg); }
 .agent-settings[open] > summary { border-bottom: 1px solid #ebe1d5; }
 .agent-settings-body { padding: 18px; }
