@@ -167,7 +167,34 @@ $("typeRows").onclick = event => {
     refreshRecords(); managementMessage("已删除空类型。");
   }
 };
-$("selectAllRuns").onchange = event => document.querySelectorAll(".run-select").forEach(box => { box.checked = event.target.checked; });
+function syncRunSelectionBar() {
+  const boxes = [...document.querySelectorAll(".run-select")];
+  const selected = boxes.filter(box => box.checked).length;
+  $("recordSelectionBar").hidden = selected === 0;
+  $("selectedRunCount").textContent = `已选 ${selected} 条${selected === 1 ? " · 再选 1 条可对比" : selected > 4 ? " · 对比最多 4 条" : ""}`;
+  $("compareRuns").disabled = selected < 2 || selected > 4;
+  $("compareRuns").title = selected < 2 ? "至少选择 2 条记录" : selected > 4 ? "最多对比 4 条记录" : "对比选中的记录";
+  $("selectAllRuns").checked = boxes.length > 0 && selected === boxes.length;
+  $("selectAllRuns").indeterminate = selected > 0 && selected < boxes.length;
+  if (!selected) $("batchActions").open = false;
+}
+window.syncRunSelectionBar = syncRunSelectionBar;
+$("selectAllRuns").onchange = event => { document.querySelectorAll(".run-select").forEach(box => { box.checked = event.target.checked; }); syncRunSelectionBar(); };
+$("runsBody").addEventListener("change", event => { if (event.target.matches(".run-select")) syncRunSelectionBar(); });
+$("clearRunSelection").onclick = () => {
+  document.querySelectorAll(".run-select").forEach(box => { box.checked = false; });
+  syncRunSelectionBar(); $("runSearch").focus();
+};
+$("recordsMore").addEventListener("click", event => { if (event.target.closest(".records-more-menu button")) $("recordsMore").open = false; });
+document.addEventListener("pointerdown", event => {
+  for (const id of ["recordsMore", "batchActions"]) {
+    const menu = $(id);
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") { $("recordsMore").open = false; $("batchActions").open = false; }
+});
 $("moveRuns").onclick = () => {
   const group = $("moveType").value, selected = [...document.querySelectorAll(".run-select:checked")];
   if (!group || !selected.length) return managementMessage("请先勾选记录并选择目标类型。");

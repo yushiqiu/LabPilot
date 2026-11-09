@@ -25,10 +25,11 @@ function renderVersionManagement() {
   $("moveVersion").innerHTML = versionOptions("选择目标版本");
   if (versions.some(v => v.id === move)) $("moveVersion").value = move;
   const item = versions.find(v => v.id === activeVersion);
+  $("versionContext").classList.toggle("has-version-detail", Boolean(item));
   if (!item) {
-    $("versionContext").innerHTML = `<strong>一个 idea，多轮验证</strong><p>先选择左侧版本，查看本轮假设、改动和结论。新建版本会保留上一轮结果，从空记录开始验证。</p><span class="help-text">${versions.length} 个版本 · ${runs.length} 条记录 · 版本树显示各版本自身记录数</span>`;
+    $("versionContext").innerHTML = `<div class="version-context-brief"><strong>全部验证版本</strong><span>${versions.length} 个版本 · ${runs.length} 条记录</span></div>`;
   } else {
-    $("versionContext").innerHTML = `<div class="version-context-heading"><div><span class="help-text">${escapeHtml(versionPath(item.id))}</span><h3>${escapeHtml(item.name)} <small>${escapeHtml(item.status)}</small></h3></div><div><button class="text-button" data-version-action="edit">编辑版本</button><button class="text-button" data-version-action="child">继续迭代</button><button class="text-button danger" data-version-action="delete">删除空版本</button></div></div><dl><dt>验证目标</dt><dd>${escapeHtml(item.goal || "尚未填写本轮假设")}</dd><dt>本轮改动</dt><dd>${escapeHtml(item.changes || "尚未填写")}</dd><dt>结论 / 下一轮</dt><dd>${escapeHtml(item.conclusion || "尚未记录验证结论")}</dd></dl>`;
+    $("versionContext").innerHTML = `<div class="version-context-brief"><strong>${escapeHtml(item.name)} <small>${escapeHtml(item.status)}</small></strong><span>${escapeHtml(item.goal || "尚未填写验证目标")}</span></div><details class="version-context-details"><summary>版本说明与操作</summary><dl><dt>验证目标</dt><dd>${escapeHtml(item.goal || "尚未填写本轮假设")}</dd><dt>本轮改动</dt><dd>${escapeHtml(item.changes || "尚未填写")}</dd><dt>结论 / 下一轮</dt><dd>${escapeHtml(item.conclusion || "尚未记录验证结论")}</dd></dl><div class="version-context-actions"><button class="text-button" data-version-action="edit">编辑版本</button><button class="text-button" data-version-action="child">继续迭代</button><button class="text-button danger" data-version-action="delete">删除空版本</button></div></details>`;
   }
 }
 function selectVersion(id) { activeVersion = id; activeGroup = "all"; $("runSearch").value = ""; rerenderAll(); }

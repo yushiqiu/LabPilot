@@ -2199,4 +2199,51 @@ button[aria-busy="true"]::before {
 }
 @media (prefers-reduced-motion: reduce) { .agent-settings-chevron { transition: none; } }
 
+/* Experiment records: daily actions stay visible; setup and bulk actions appear in context. */
+.record-page-actions { justify-content: flex-end; gap: 9px; margin: -4px 0 16px; }
+.records-more { position: relative; flex: 0 0 auto; }
+.records-more > summary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 8px 14px; border: 1px solid #ded3c4; border-radius: 9px; background: #fffdf9; color: #344256; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
+.records-more > summary::-webkit-details-marker { display: none; }
+.records-more > summary:hover, .records-more[open] > summary { border-color: #bba17c; background: #faf4e9; }
+.menu-chevron { width: 7px; height: 7px; margin-top: -3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.records-more[open] .menu-chevron { margin-top: 3px; transform: rotate(225deg); }
+.records-more-menu { position: absolute; z-index: 30; top: calc(100% + 7px); right: 0; display: grid; gap: 3px; width: 205px; padding: 7px; border: 1px solid #ded3c4; border-radius: 11px; background: #fffefa; box-shadow: 0 16px 36px rgba(31,41,55,.15); }
+.records-more-menu > button { width: 100%; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: #344256; font-size: 13px; text-align: left; cursor: pointer; }
+.records-more-menu > button:hover { background: #f4eee5; }
+.records-more-menu > button.danger { color: #9b4b49; }
+.records-more-menu > button.danger:hover { background: #fbefec; }
+.records-more-divider { height: 1px; margin: 5px 3px; background: #ebe1d4; }
+.record-version-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.record-version-heading .text-button { padding: 4px 5px; color: #806039; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.record-toolbar { justify-content: space-between; margin-bottom: 12px; }
+.record-toolbar #visibleRunCount { white-space: nowrap; }
+.record-selection-bar[hidden] { display: none; }
+.record-selection-bar { position: sticky; z-index: 18; top: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 9px; min-height: 62px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid #cdded7; border-radius: 10px; background: #f1f8f4; box-shadow: 0 10px 24px rgba(35,76,64,.1); }
+.record-selection-bar > strong { margin-right: auto; color: #275e53; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.record-selection-bar .primary-button { min-height: 38px; padding: 8px 14px; }
+.record-selection-bar .records-more > summary { min-height: 38px; }
+.record-selection-bar > .text-button { color: #63768a; white-space: nowrap; }
+.batch-actions-menu { width: 260px; gap: 7px; padding: 12px; }
+.batch-actions-menu label { display: grid; gap: 6px; color: #647184; font-size: 12px; }
+.batch-actions-menu select { width: 100%; min-height: 37px; padding: 6px 8px; border: 1px solid #ded3c4; border-radius: 7px; background: #fff; color: #243247; }
+.batch-actions-menu > button { border: 1px solid #e4d9ca; background: #fbf8f2; text-align: center; }
+.batch-actions-menu > label:not(:first-child) { margin-top: 8px; padding-top: 13px; border-top: 1px solid #eae0d2; }
+.version-context { position: relative; padding: 12px 15px; }
+.version-context-brief { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.version-context.has-version-detail .version-context-brief { padding-right: 125px; }
+.version-context-brief strong { flex: 0 0 auto; color: #2c3b4e; font-size: 13px; }
+.version-context-brief strong small { margin-left: 5px; color: #6e9588; font-size: 11px; font-weight: 600; }
+.version-context-brief > span { min-width: 0; overflow: hidden; color: #748092; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.version-context-details > summary { position: absolute; top: 10px; right: 13px; padding: 3px 5px; color: #8a693d; font-size: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.version-context-details > summary::-webkit-details-marker { display: none; }
+.version-context-details[open] { margin-top: 13px; padding-top: 12px; border-top: 1px solid #e5d9c9; }
+.version-context-details dl { margin: 0 0 12px; }
+.version-context-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+@media (max-width: 760px) {
+  .record-selection-bar { position: static; }
+  .version-context-brief, .version-context.has-version-detail .version-context-brief { display: grid; gap: 2px; padding-right: 0; }
+  .version-context-details > summary { position: static; margin-top: 7px; }
+  .batch-actions-menu { right: auto; left: 0; max-width: calc(100vw - 55px); }
+}
+
 

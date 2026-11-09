@@ -585,7 +585,8 @@ function renderTable() {
   header.querySelectorAll(".run-metric-header").forEach(cell => cell.remove());
   for (const d of definitions) { const cell = document.createElement("th"); cell.className = "run-metric-header"; cell.textContent = `${d.name}${d.unit ? ` (${d.unit})` : ""} ${d.direction === 1 ? "↑" : "↓"}`; header.insertBefore(cell, header.lastElementChild); }
   if (!visibleRuns.length) {
-    els.runsBody.innerHTML = `<tr><td colspan="${definitions.length + 9}">${runs.length ? "当前版本或类型下没有记录，可导入新结果或将已有记录移至该版本。" : "当前实验还没有记录，点击「导入 / 自动同步」开始。"}</td></tr>`;
+    els.runsBody.innerHTML = `<tr><td colspan="${definitions.length + 9}">${runs.length ? "当前版本或类型下没有记录，可导入新结果或将已有记录移至该版本。" : "当前实验还没有记录，点击「导入数据」开始。"}</td></tr>`;
+    window.syncRunSelectionBar?.();
     return;
   }
 
@@ -607,6 +608,7 @@ function renderTable() {
       `,
     )
     .join("");
+  window.syncRunSelectionBar?.();
 }
 
 function renderMetrics() {
@@ -1976,6 +1978,8 @@ els.syncEvidenceTasks.addEventListener("click", () => {
   switchView("evidence");
 });
 els.resetData.addEventListener("click", () => {
+  const targetName = typeof versionsFor === "function" ? (activeVersion === "all" ? versionsFor()[0]?.name : versionsFor().find(v => v.id === activeVersion)?.name) : "当前实验";
+  if (!window.confirm(`这会用示例数据替换「${targetName || "当前版本"}」中的实验记录。确定继续吗？`)) return;
   if (typeof stopSync === "function") stopSync(activeExperimentId);
   if (typeof versionsFor === "function") {
     const target = activeVersion === "all" ? versionsFor()[0].id : activeVersion;

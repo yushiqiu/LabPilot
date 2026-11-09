@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261109-chevron" />
+    <link rel="stylesheet" href="./styles.css?v=20261109-records" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -462,15 +462,18 @@
             </div>
             <div id="recordManagement" role="tabpanel" aria-labelledby="recordsTab">
 
-            <div class="management-toolbar">
-              <div class="toolbar-actions">
-                <button id="openImport" class="primary-button">导入 / 自动同步</button>
-                <button id="addVersion" class="secondary-button">新建验证版本</button>
-                <button id="manageMetrics" class="secondary-button">管理指标</button>
-                <button id="exportRuns" class="secondary-button">导出数据</button>
-                <button id="toggleTypes" class="secondary-button" aria-expanded="false">管理类型</button>
-                <button id="resetData" class="secondary-button">恢复示例</button>
-              </div>
+            <div class="management-toolbar record-page-actions">
+              <button id="openImport" class="primary-button" type="button">导入数据</button>
+              <details id="recordsMore" class="records-more">
+                <summary>更多操作<span class="menu-chevron" aria-hidden="true"></span></summary>
+                <div class="records-more-menu" role="group" aria-label="实验记录其他操作">
+                  <button id="exportRuns" type="button">导出数据</button>
+                  <button id="manageMetrics" type="button">管理指标</button>
+                  <button id="toggleTypes" type="button" aria-expanded="false">管理实验类型</button>
+                  <div class="records-more-divider"></div>
+                  <button id="resetData" class="danger" type="button">恢复示例数据…</button>
+                </div>
+              </details>
             </div>
             <details id="typeEditor" class="management-details">
               <summary>实验类型设置</summary>
@@ -485,7 +488,7 @@
             <div id="managementStatus" class="help-text" role="status" aria-live="polite"></div>
             <div class="records-layout">
               <aside class="record-navigation">
-                <div class="record-nav-heading">Idea 验证版本</div>
+                <div class="record-nav-heading record-version-heading"><span>Idea 验证版本</span><button id="addVersion" class="text-button" type="button">＋ 新建</button></div>
                 <nav id="versionTree" class="version-tree" aria-label="Idea 验证版本"></nav>
                 <label class="check-label version-descendants"><input id="includeVersionChildren" type="checkbox" /> 包含后续分支</label>
                 <div class="record-nav-heading">实验类型</div>
@@ -496,11 +499,21 @@
                 <div class="record-toolbar">
                   <input id="runSearch" placeholder="搜索实验、模型或备注…" aria-label="搜索实验记录" />
                   <span id="visibleRunCount" class="help-text"></span>
-                  <select id="moveType" aria-label="将选中记录归类"></select>
-                  <button id="moveRuns" class="secondary-button">归类选中项</button>
-                  <button id="compareRuns" class="secondary-button">对比选中项</button>
                 </div>
-                <div class="version-move-toolbar"><select id="moveVersion" aria-label="将选中记录移至版本"></select><button id="moveRunsVersion" class="text-button">将选中记录移至版本</button></div>
+                <div id="recordSelectionBar" class="record-selection-bar" hidden>
+                  <strong id="selectedRunCount">已选 0 条</strong>
+                  <button id="compareRuns" class="primary-button" type="button">对比记录</button>
+                  <details id="batchActions" class="records-more batch-actions">
+                    <summary>批量操作<span class="menu-chevron" aria-hidden="true"></span></summary>
+                    <div class="records-more-menu batch-actions-menu" role="group" aria-label="选中记录的批量操作">
+                      <label><span>归入实验类型</span><select id="moveType" aria-label="将选中记录归类"></select></label>
+                      <button id="moveRuns" type="button">确认归类</button>
+                      <label><span>移至验证版本</span><select id="moveVersion" aria-label="将选中记录移至版本"></select></label>
+                      <button id="moveRunsVersion" type="button">确认移动</button>
+                    </div>
+                  </details>
+                  <button id="clearRunSelection" class="text-button" type="button">取消选择</button>
+                </div>
 
             <div class="table-wrap">
               <table>
@@ -881,10 +894,10 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261102-report-preview"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261109-settings"></script>
+    <script src="./app.js?v=20261109-records"></script>
     <script src="./agent-orbit.js?v=20261109-orbit3"></script>
-    <script src="./experiment-management.js?v=20261103-no-legacy"></script>
-    <script src="./version-management.js?v=20261022"></script>
+    <script src="./experiment-management.js?v=20261109-records"></script>
+    <script src="./version-management.js?v=20261109-records"></script>
     <script src="./metric-management.js?v=20261022"></script>
     <script src="./discovery-engine.js?v=20261022-metrics"></script>
     <script src="./verification-workflow.js?v=20261105"></script>
