@@ -1029,10 +1029,12 @@ els.claimMatrix.addEventListener("click", event => {
   window.openRunDetail?.(run.uid);
 });
 
-function setAgentMode(mode) {
+function setAgentMode(mode, options = {}) {
   activeAgentMode = agentModes[mode] ? mode : "review";
   if (activeAgentMode !== "lineage" && typeof clearInsightLineage === "function") clearInsightLineage();
   els.agentModes.forEach((item) => item.classList.toggle("active", item.dataset.agentMode === activeAgentMode));
+  if (options.fromOrbit) window.updateAgentOrbitSelection?.(activeAgentMode);
+  else window.selectAgentOrbit?.(activeAgentMode);
   document.getElementById("lineageSearchNote").classList.toggle("hidden", activeAgentMode !== "lineage");
   if (typeof syncInsightLineageVisibility === "function") syncInsightLineageVisibility();
   document.getElementById("agentQuestion").value = agentModes[activeAgentMode].question;
@@ -1140,7 +1142,7 @@ function renderImageMaterials() {
   const selectedImages = imagesForAgent();
   els.imagePreview.innerHTML = images.length
     ? `<div class="insight-image-summary"><strong>当前实验已选择 ${selectedImages.length} 张图像用于分析</strong><span>${selectedImages.length ? selectedImages.map((image) => escapeHtml(image.name)).join(" · ") : "可在图像材料中选择，最多 3 张。"}</span></div>`
-    : `<div><strong>当前实验暂无图像材料</strong><span>在实验管理中添加训练曲线、混淆矩阵或样例。</span></div>`;
+    : `<div class="insight-image-empty"><div class="insight-image-illustration" aria-hidden="true"><i></i><i></i><i></i></div><div><strong>尚无图像材料</strong><span>可加入训练曲线、混淆矩阵或样例。</span></div></div>`;
 }
 
 function extractTags(text) {
@@ -1289,6 +1291,7 @@ async function requestQwenInsight() {
 }
 
 async function runInsightWithFeedback() {
+  window.pinAgentOrbit?.();
   renderInsightFocus();
   const original = els.runInsight.textContent;
   els.runInsight.textContent = "生成中...";

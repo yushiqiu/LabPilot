@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261107-lineage" />
+    <link rel="stylesheet" href="./styles.css?v=20261109-orbit2" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -586,32 +586,46 @@
             <section class="panel">
               <div class="panel-heading">
                 <div>
-                  <h2>Research Agent</h2>
-                  <p>选择一个科研任务，结合指标表、图像材料和论文 idea 输出可执行结论。</p>
+                  <h2>研究视角</h2>
+                  <p>同一组实验，换一个角度看。</p>
                 </div>
-                <button id="runInsight" class="primary-button">运行 Agent</button>
+                <button id="runInsight" class="primary-button">开始分析</button>
               </div>
-              <div class="agent-mode-grid" id="agentModeGrid" aria-label="Agent 任务类型">
-                <button class="agent-mode active" data-agent-mode="review">
+              <div class="agent-orbit" id="agentOrbit" aria-label="选择研究视角">
+                <div class="agent-mode-grid" id="agentModeGrid" role="group" aria-label="五种研究视角，点击角色选择">
+                  <div class="agent-orbit-ring" aria-hidden="true"></div>
+                  <div class="agent-orbit-core" aria-hidden="true"><img src="./assets/research-core.svg" alt="" /></div>
+                <button class="agent-mode active" data-agent-mode="review" type="button" aria-pressed="true">
+                  <span class="agent-portrait agent-portrait-review" aria-hidden="true"></span>
                   <strong>实验复盘</strong>
-                  <span>判断结果是否支撑 idea</span>
+                  <span class="agent-mode-description">判断结果是否支撑研究想法</span>
                 </button>
-                <button class="agent-mode" data-agent-mode="reviewer">
+                <button class="agent-mode" data-agent-mode="reviewer" type="button" aria-pressed="false">
+                  <span class="agent-portrait agent-portrait-reviewer" aria-hidden="true"></span>
                   <strong>审稿人模拟</strong>
-                  <span>提前暴露评审质疑点</span>
+                  <span class="agent-mode-description">提前发现可能的评审质疑</span>
                 </button>
-                <button class="agent-mode" data-agent-mode="roadmap">
+                <button class="agent-mode" data-agent-mode="roadmap" type="button" aria-pressed="false">
+                  <span class="agent-portrait agent-portrait-roadmap" aria-hidden="true"></span>
                   <strong>实验路线</strong>
-                  <span>生成主实验与消融树</span>
+                  <span class="agent-mode-description">安排主实验与消融验证</span>
                 </button>
-                <button class="agent-mode" data-agent-mode="evidence">
+                <button class="agent-mode" data-agent-mode="evidence" type="button" aria-pressed="false">
+                  <span class="agent-portrait agent-portrait-evidence" aria-hidden="true"></span>
                   <strong>证据链</strong>
-                  <span>把结果映射到论文 claim</span>
+                  <span class="agent-mode-description">把研究主张对应到实验记录</span>
                 </button>
-                <button class="agent-mode" data-agent-mode="lineage">
+                <button class="agent-mode" data-agent-mode="lineage" type="button" aria-pressed="false">
+                  <span class="agent-portrait agent-portrait-lineage" aria-hidden="true"></span>
                   <strong>创新溯源</strong>
-                  <span>把候选创新点连到参考论文</span>
+                  <span class="agent-mode-description">连接参考论文、建议与技术</span>
                 </button>
+                </div>
+                <div class="agent-orbit-controls">
+                  <button id="agentOrbitPrevious" class="agent-orbit-arrow" type="button" aria-label="上一位研究助手">←</button>
+                  <div class="agent-orbit-current" aria-live="polite"><span>当前视角</span><strong id="agentOrbitTitle">实验复盘</strong><p id="agentOrbitDescription">判断结果是否支撑研究想法</p></div>
+                  <button id="agentOrbitNext" class="agent-orbit-arrow" type="button" aria-label="下一位研究助手">→</button>
+                </div>
               </div>
               <label class="question-box">
                 <span>自定义任务目标</span>
@@ -656,13 +670,12 @@
                 <label><input id="agentActionable" type="checkbox" checked /> 输出可执行实验</label>
               </div>
               <p id="lineageSearchNote" class="help-text hidden">运行创新溯源时，将论文标题与研究 Idea 用于 OpenAlex 书目检索，再由 Agent 匹配参考文献、创新建议和相关技术。结果需核对论文原文。</p>
-              <div class="image-preview" id="imagePreview">
-                <div>
-                  <strong>当前实验暂无图像材料</strong>
-                  <span>在实验管理中添加训练曲线、混淆矩阵或样例。</span>
+              <div class="insight-materials-row">
+                <div class="image-preview" id="imagePreview">
+                  <div class="insight-image-empty"><div class="insight-image-illustration" aria-hidden="true"><i></i><i></i><i></i></div><div><strong>尚无图像材料</strong><span>可加入训练曲线、混淆矩阵或样例。</span></div></div>
                 </div>
+                <button id="manageInsightImages" class="secondary-button" type="button">添加图像</button>
               </div>
-              <button id="manageInsightImages" class="secondary-button" type="button">管理图像材料</button>
             </section>
 
             <section class="panel agent-result">
@@ -863,7 +876,8 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261102-report-preview"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261107-lineage"></script>
+    <script src="./app.js?v=20261109-orbit2"></script>
+    <script src="./agent-orbit.js?v=20261109-orbit2"></script>
     <script src="./experiment-management.js?v=20261103-no-legacy"></script>
     <script src="./version-management.js?v=20261022"></script>
     <script src="./metric-management.js?v=20261022"></script>
