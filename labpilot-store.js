@@ -18,6 +18,8 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
     CREATE TABLE IF NOT EXISTS workspaces (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, revision INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS analyses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, experiment_id TEXT NOT NULL, created_at TEXT NOT NULL, source TEXT NOT NULL, mode TEXT NOT NULL, scope TEXT NOT NULL, question TEXT NOT NULL, model TEXT NOT NULL, record_refs TEXT NOT NULL, image_refs TEXT NOT NULL, record_digest TEXT NOT NULL, answer TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '待核验');
     CREATE INDEX IF NOT EXISTS analyses_user_project ON analyses(user_id, experiment_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, experiment_id TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, kind TEXT NOT NULL, run_uid TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS media_user_project ON media(user_id, experiment_id, created_at DESC);
   `);
   if (!db.prepare("PRAGMA table_info(analyses)").all().some(column => column.name === "lineage_json")) db.exec("ALTER TABLE analyses ADD COLUMN lineage_json TEXT NOT NULL DEFAULT ''");
   const publicUser = user => user ? ({ id: user.id, username: user.username, email: user.email, org: user.org }) : null;
@@ -94,6 +96,36 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
     db.prepare("UPDATE analyses SET note=?,status=? WHERE user_id=? AND id=?").run(String(note || "").slice(0,2000),status,userId,id);
     return { id, note:String(note || "").slice(0,2000), status };
   }
-  return { db, register, login, userForToken, logout, getWorkspace, saveWorkspace, updateProfile, addAnalysis, listAnalyses, updateAnalysis };
+  function listMedia(userId, experimentId) {
+    return db.prepare("SELECT id,experiment_id AS experimentId,name,mime,size,kind,run_uid AS runUid,note,created_at AS createdAt FROM media WHERE user_id=? AND experiment_id=? ORDER BY created_at DESC").all(userId, experimentId);
+  }
+  function getMedia(userId, id) {
+    return db.prepare("SELECT id,experiment_id AS experimentId,name,mime,size,kind,run_uid AS runUid,note,created_at AS createdAt FROM media WHERE user_id=? AND id=?").get(userId, id);
+  }
+  function addMedia(userId, item) {
+    if (listMedia(userId, item.experimentId).length >= 30) throw Object.assign(new Error("每个实验最多保存 30 个音视频材料。"), { status: 400 });
+    const row = { id: crypto.randomUUID(), experimentId: item.experimentId, name: item.name.slice(0, 160), mime: item.mime, size: item.size, kind: item.kind || "其他材料", runUid: "", note: "", createdAt: new Date().toISOString() };
+    db.prepare("INSERT INTO media(id,user_id,experiment_id,name,mime,size,kind,run_uid,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").run(row.id,userId,row.experimentId,row.name,row.mime,row.size,row.kind,row.runUid,row.note,row.createdAt);
+    return row;
+  }
+  function updateMedia(userId, id, item) {
+    if (!getMedia(userId, id)) throw Object.assign(new Error("材料不存在。"), { status: 404 });
+    const kind = String(item.kind || "其他材料").trim().slice(0, 40);
+    const runUid = String(item.runUid || "").slice(0, 100);
+    const note = String(item.note || "").slice(0, 200);
+    db.prepare("UPDATE media SET kind=?,run_uid=?,note=? WHERE user_id=? AND id=?").run(kind,runUid,note,userId,id);
+    return getMedia(userId,id);
+  }
+  function deleteMedia(userId, id) {
+    const row = getMedia(userId,id);
+    if (row) db.prepare("DELETE FROM media WHERE user_id=? AND id=?").run(userId,id);
+    return row;
+  }
+  function deleteExperimentMedia(userId, experimentId) {
+    const rows = listMedia(userId,experimentId);
+    db.prepare("DELETE FROM media WHERE user_id=? AND experiment_id=?").run(userId,experimentId);
+    return rows;
+  }
+  return { db, register, login, userForToken, logout, getWorkspace, saveWorkspace, updateProfile, addAnalysis, listAnalyses, updateAnalysis, listMedia, getMedia, addMedia, updateMedia, deleteMedia, deleteExperimentMedia };
 }
 module.exports = { createStore };

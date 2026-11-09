@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261109-records" />
+    <link rel="stylesheet" href="./styles.css?v=20261109-media" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -144,7 +144,7 @@
         <div class="faq-intro" data-reveal><p class="showcase-kicker">BEFORE YOU BEGIN</p><h2 id="faqTitle">开始之前，<br />你可能想知道。</h2><p>关于体验和实验材料的几个常见问题。</p></div>
         <div class="faq-list" data-reveal>
           <details><summary><span>01</span>如何进入实验空间？<i aria-hidden="true">+</i></summary><p>点击首页图像或右上角「登录」。首次使用请注册账号，再用用户名和密码登录。</p></details>
-          <details><summary><span>02</span>可以整理哪些实验材料？<i aria-hidden="true">+</i></summary><p>可以按实验整理表格记录和图像材料，包括指标结果、训练曲线、混淆矩阵与可视化样例。</p></details>
+          <details><summary><span>02</span>可以整理哪些实验材料？<i aria-hidden="true">+</i></summary><p>可按实验整理表格记录、图片、音频和视频；材料可以标注用途并关联到实验记录。当前 Agent 可读取选中的图片。</p></details>
           <details><summary><span>03</span>实验数据会保存在哪里？<i aria-hidden="true">+</i></summary><p>实验记录保存在本机服务的账号空间，重新登录后可以继续整理。</p></details>
         </div>
       </section>
@@ -458,7 +458,7 @@
           <section class="panel">
             <div class="material-tabs" role="tablist" aria-label="实验材料类型">
               <button id="recordsTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="recordManagement">表格记录</button>
-              <button id="imagesTab" type="button" role="tab" aria-selected="false" aria-controls="imageManagement">图像材料 <span id="imageCountBadge">0</span></button>
+              <button id="imagesTab" type="button" role="tab" aria-selected="false" aria-controls="imageManagement">实验材料 <span id="imageCountBadge">0</span></button>
             </div>
             <div id="recordManagement" role="tabpanel" aria-labelledby="recordsTab">
 
@@ -541,11 +541,16 @@
             </div>
             <div id="imageManagement" class="image-management" role="tabpanel" aria-labelledby="imagesTab" hidden>
               <div class="image-management-head">
-                <div><h3>图像材料</h3><p>归档训练曲线、混淆矩阵和可视化样例。材料只属于当前实验。</p></div>
+                <div><h3>实验材料</h3><p>按用途整理图片、音频和视频，并关联对应记录。</p></div>
                 <div class="image-management-controls">
-                  <label class="file-button"><input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple />添加图像</label>
+                  <label class="file-button"><input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/mp4,video/mp4,video/webm,video/ogg" multiple />添加材料</label>
                 </div>
               </div>
+              <div class="material-filter-bar" aria-label="筛选实验材料">
+                <div id="materialMediaFilters" class="material-media-filters" role="group" aria-label="媒介类型"></div>
+                <label class="material-kind-filter">用途 <select id="materialKindFilter"><option value="all">全部用途</option></select></label>
+              </div>
+              <p class="material-agent-hint">图片可选入实验洞察（最多 3 张）；音频与视频目前用于归档、预览和关联记录。</p>
               <p id="imageManagementStatus" class="help-text" role="status" aria-live="polite"></p>
               <div id="imageGallery" class="image-gallery"></div>
             </div>
@@ -894,9 +899,9 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261102-report-preview"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261109-records"></script>
+    <script src="./app.js?v=20261109-media"></script>
     <script src="./agent-orbit.js?v=20261109-orbit3"></script>
-    <script src="./experiment-management.js?v=20261109-records"></script>
+    <script src="./experiment-management.js?v=20261109-media"></script>
     <script src="./version-management.js?v=20261109-records"></script>
     <script src="./metric-management.js?v=20261022"></script>
     <script src="./discovery-engine.js?v=20261022-metrics"></script>
@@ -904,7 +909,7 @@
     <script src="./data-discovery.js?v=20261103-discovery"></script>
     <script src="./paper-lineage-model.js?v=20261107-knowledge"></script>
     <script src="./paper-lineage.js?v=20261107-knowledge"></script>
-    <script src="./research-workspace.js?v=20261102-evidence-report"></script>
+    <script src="./research-workspace.js?v=20261109-media"></script>
     <script src="./landing.js?v=20261102-page-snap"></script>
     <script src="./story-particles.js?v=20261102-chart-labels"></script>
   </body>

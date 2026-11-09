@@ -259,6 +259,8 @@ const els = {
   imageGallery: document.getElementById("imageGallery"),
   imageManagementStatus: document.getElementById("imageManagementStatus"),
   imageCountBadge: document.getElementById("imageCountBadge"),
+  materialMediaFilters: document.getElementById("materialMediaFilters"),
+  materialKindFilter: document.getElementById("materialKindFilter"),
   recordsTab: document.getElementById("recordsTab"),
   imagesTab: document.getElementById("imagesTab"),
   recordManagement: document.getElementById("recordManagement"),
@@ -485,6 +487,7 @@ function deleteExperiment() {
   const id = pendingDeleteExperimentId;
   const experiment = experiments.find(item => item.id === id);
   if (!experiment) return;
+  fetch(`/api/media?experimentId=${encodeURIComponent(id)}`,{method:"DELETE"}).catch(() => {});
   saveActiveExperiment();
   if (typeof stopSync === "function") stopSync(id);
   if (typeof pendingImport !== "undefined" && pendingImport?.experimentId === id) pendingImport = null;
@@ -1117,7 +1120,30 @@ function compressImageFile(file, maxSize = 1400, quality = 0.82) {
   });
 }
 
-const imageKinds = ["训练曲线", "混淆矩阵", "可视化样例", "其他材料"];
+const imageKinds = ["训练曲线", "混淆矩阵", "可视化样例", "预测结果", "频谱图", "其他材料"];
+let materialMediaFilter = "all";
+let materialKindFilter = "all";
+let activeMedia = [];
+let mediaProjectId = "";
+let mediaLoadGeneration = 0;
+async function refreshMedia() {
+  const projectId = activeExperimentId;
+  const generation = ++mediaLoadGeneration;
+  mediaProjectId = projectId;
+  activeMedia = [];
+  renderImageMaterials();
+  try {
+    if (typeof workspaceSaveQueue !== "undefined") await workspaceSaveQueue;
+    const response = await fetch(`/api/media?experimentId=${encodeURIComponent(projectId)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "材料加载失败。");
+    if (generation !== mediaLoadGeneration || activeExperimentId !== projectId) return;
+    activeMedia = data.media || [];
+    renderImageMaterials();
+  } catch (error) {
+    if (generation === mediaLoadGeneration) els.imageManagementStatus.textContent = error.message;
+  }
+}
 function imagesForActiveExperiment() {
   return experiments.find((item) => item.id === activeExperimentId)?.images || [];
 }
@@ -1132,22 +1158,51 @@ function setManagementTab(tab) {
   els.imagesTab.setAttribute("aria-selected", String(images));
   els.recordManagement.hidden = images;
   els.imageManagement.hidden = !images;
+  if (images && mediaProjectId !== activeExperimentId) refreshMedia();
 }
 function renderImageMaterials() {
   const images = imagesForActiveExperiment();
-  els.imageCountBadge.textContent = String(images.length);
-  els.imageGallery.innerHTML = images.length ? images.map((image) => `
+  if (mediaProjectId !== activeExperimentId) {
+    activeMedia = [];
+    if (typeof workspaceReady !== "undefined" && workspaceReady) queueMicrotask(refreshMedia);
+  }
+  const media = mediaProjectId === activeExperimentId ? activeMedia : [];
+  els.imageCountBadge.textContent = String(images.length + media.length);
+  const counts = {all:images.length + media.length,image:images.length,audio:media.filter(item => item.mime.startsWith("audio/")).length,video:media.filter(item => item.mime.startsWith("video/")).length};
+  els.materialMediaFilters.innerHTML = [["all","全部"],["image","图片"],["audio","音频"],["video","视频"]].map(([key,label]) => `<button type="button" data-media-filter="${key}" class="${materialMediaFilter === key ? "active" : ""}" aria-pressed="${materialMediaFilter === key}">${label}<span>${counts[key]}</span></button>`).join("");
+  const kinds = [...new Set([...imageKinds,...images.map(item => item.kind || "其他材料"),...media.map(item => item.kind || "其他材料")])];
+  els.materialKindFilter.innerHTML = `<option value="all">全部用途</option>${kinds.map(kind => `<option value="${escapeHtml(kind)}">${escapeHtml(kind)}</option>`).join("")}`;
+  els.materialKindFilter.value = kinds.includes(materialKindFilter) ? materialKindFilter : "all";
+  materialKindFilter = els.materialKindFilter.value;
+  const visibleImages = images.filter(item => ["all","image"].includes(materialMediaFilter) && (materialKindFilter === "all" || (item.kind || "其他材料") === materialKindFilter));
+  const visibleMedia = media.filter(item => ["all",item.mime.split("/")[0]].includes(materialMediaFilter) && (materialKindFilter === "all" || (item.kind || "其他材料") === materialKindFilter));
+  visibleImages.sort((a,b) => (a.kind || "其他材料").localeCompare(b.kind || "其他材料","zh-CN"));
+  visibleMedia.sort((a,b) => (a.mime.split("/")[0] + a.kind).localeCompare(b.mime.split("/")[0] + b.kind,"zh-CN"));
+  const kindList = `<datalist id="materialKindSuggestions">${kinds.map(kind => `<option value="${escapeHtml(kind)}"></option>`).join("")}</datalist>`;
+  const recordOptions = item => `<option value="">未关联记录</option>${runs.map(run => `<option value="${escapeHtml(run.uid)}" ${item.runUid === run.uid ? "selected" : ""}>${escapeHtml(run.experiment)} · ${escapeHtml(run.model)} · Seed ${escapeHtml(run.seed)}</option>`).join("")}`;
+  els.imageGallery.innerHTML = visibleImages.length || visibleMedia.length ? kindList + visibleImages.map((image,index) => `${index === 0 || image.kind !== visibleImages[index-1].kind ? `<h4 class="material-group-heading">图片 <span>/ ${escapeHtml(image.kind || "其他材料")}</span></h4>` : ""}
     <article class="image-material" data-image-id="${escapeHtml(image.id)}">
       <img src="${image.dataUrl}" alt="${escapeHtml(image.name)}" />
       <div class="image-material-body">
         <strong class="image-material-title" title="${escapeHtml(image.name)}">${escapeHtml(image.name)}</strong>
-        <span class="image-material-meta">${image.width} × ${image.height} · 当前实验</span>
-        <label>材料类型<select data-image-field="kind">${imageKinds.map((kind) => `<option value="${kind}" ${image.kind === kind ? "selected" : ""}>${kind}</option>`).join("")}</select></label>
-        <label>关联实验记录<select data-image-field="runUid"><option value="">未关联记录</option>${runs.map((run) => `<option value="${escapeHtml(run.uid)}" ${image.runUid === run.uid ? "selected" : ""}>${escapeHtml(run.experiment)} · ${escapeHtml(run.model)} · Seed ${escapeHtml(run.seed)}</option>`).join("")}</select></label>
+        <span class="image-material-meta">图片 · ${image.width} × ${image.height}</span>
+        <label>用途<input data-image-field="kind" list="materialKindSuggestions" maxlength="40" value="${escapeHtml(image.kind || "其他材料")}" placeholder="填写材料用途" /></label>
+        <label>关联实验记录<select data-image-field="runUid">${recordOptions(image)}</select></label>
         <label>备注<input data-image-field="note" maxlength="120" value="${escapeHtml(image.note || "")}" placeholder="例如：第 40 轮训练曲线" /></label>
         <div class="image-material-actions"><label class="image-agent-toggle"><input type="checkbox" data-image-field="useInAgent" ${(image.useInAgent ?? images.indexOf(image) < 3) ? "checked" : ""} /> 用于实验洞察</label><button type="button" data-image-action="delete">删除图像</button></div>
       </div>
-    </article>`).join("") : `<div class="image-gallery-empty"><strong>还没有图像材料</strong><p>添加训练曲线、混淆矩阵或结果样例，和表格记录一起用于研究复盘。</p></div>`;
+    </article>`).join("") + visibleMedia.map((item,index) => `${index === 0 || item.mime.split("/")[0] !== visibleMedia[index-1].mime.split("/")[0] || item.kind !== visibleMedia[index-1].kind ? `<h4 class="material-group-heading">${item.mime.startsWith("audio/") ? "音频" : "视频"} <span>/ ${escapeHtml(item.kind || "其他材料")}</span></h4>` : ""}
+    <article class="image-material" data-media-id="${escapeHtml(item.id)}">
+      <div class="media-material-preview">${item.mime.startsWith("audio/") ? `<div class="media-material-icon" aria-hidden="true">♫</div><audio controls preload="none" src="/api/media/${escapeHtml(item.id)}"></audio>` : `<video controls preload="metadata" src="/api/media/${escapeHtml(item.id)}"></video>`}</div>
+      <div class="image-material-body">
+        <strong class="image-material-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong>
+        <span class="image-material-meta">${item.mime.startsWith("audio/") ? "音频" : "视频"} · ${(item.size / 1048576).toFixed(1)} MB</span>
+        <label>用途<input data-media-field="kind" list="materialKindSuggestions" maxlength="40" value="${escapeHtml(item.kind)}" placeholder="填写材料用途" /></label>
+        <label>关联实验记录<select data-media-field="runUid">${recordOptions(item)}</select></label>
+        <label>备注<input data-media-field="note" maxlength="200" value="${escapeHtml(item.note)}" placeholder="记录内容或关键片段" /></label>
+        <div class="image-material-actions"><span>归档材料</span><button type="button" data-media-action="delete">删除材料</button></div>
+      </div>
+    </article>`).join("") : `<div class="image-gallery-empty"><strong>${counts.all ? "没有符合条件的材料" : "还没有实验材料"}</strong><p>${counts.all ? "试试切换媒介或用途筛选。" : "添加图片、音频或视频，并为材料标注用途与关联记录。"}</p></div>`;
   const selectedImages = imagesForAgent();
   els.imagePreview.innerHTML = images.length
     ? `<div class="insight-image-summary"><strong>当前实验已选择 ${selectedImages.length} 张图像用于分析</strong><span>${selectedImages.length ? selectedImages.map((image) => escapeHtml(image.name)).join(" · ") : "可在图像材料中选择，最多 3 张。"}</span></div>`
@@ -1857,6 +1912,7 @@ els.logoutButton.addEventListener("click", async () => {
   saveActiveExperiment();
   if (typeof workspaceSaveQueue !== "undefined") await workspaceSaveQueue;
   await fetch("/api/auth/logout", {method:"POST"}).catch(() => {});
+  activeMedia = []; mediaProjectId = ""; mediaLoadGeneration++;
   if (typeof workspaceReady !== "undefined") workspaceReady = false;
   closeUserMenu();
   els.appShell.classList.add("hidden");
@@ -1911,8 +1967,20 @@ els.imageInput.addEventListener("change", async (event) => {
   experiment.images ||= [];
   let added = 0;
   let failure = "";
-  els.imageManagementStatus.textContent = "正在整理图像…";
+  els.imageManagementStatus.textContent = "正在保存材料…";
   for (const file of files) {
+    if (!file.type.startsWith("image/")) {
+      if (!/^(audio\/(mpeg|wav|x-wav|ogg|webm|mp4)|video\/(mp4|webm|ogg))$/.test(file.type) || file.size > 25 * 1024 * 1024) { failure = `${file.name} 格式不支持或超过 25 MB。`; break; }
+      try {
+        if (typeof workspaceSaveQueue !== "undefined") await workspaceSaveQueue;
+        const url = `/api/media?experimentId=${encodeURIComponent(experimentId)}&name=${encodeURIComponent(file.name)}`;
+        const response = await fetch(url,{method:"POST",headers:{"Content-Type":file.type},body:file});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "上传失败。");
+        added++;
+      } catch(error) { failure = `${file.name}：${error.message}`; break; }
+      continue;
+    }
     if (experiment.images.length >= 8) { failure = "每个实验最多保存 8 张图像。"; break; }
     if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) { failure = `${file.name} 格式不支持或超过 8 MB。`; break; }
     try {
@@ -1926,20 +1994,40 @@ els.imageInput.addEventListener("change", async (event) => {
       added++;
     } catch (error) { failure = `${file.name}：${error.message}`; break; }
   }
-  if (activeExperimentId === experimentId) { renderImageMaterials(); renderMetrics(); drawLineChart(); }
-  els.imageManagementStatus.textContent = `${added ? `已保存 ${added} 张图像。` : ""}${failure}`;
+  if (activeExperimentId === experimentId) { await refreshMedia(); renderMetrics(); drawLineChart(); }
+  els.imageManagementStatus.textContent = `${added ? `已保存 ${added} 个材料。` : ""}${failure}`;
 });
 els.recordsTab.addEventListener("click", () => setManagementTab("records"));
 els.imagesTab.addEventListener("click", () => setManagementTab("images"));
+els.materialMediaFilters.addEventListener("click", event => {
+  const button = event.target.closest("[data-media-filter]");
+  if (!button) return;
+  materialMediaFilter = button.dataset.mediaFilter;
+  renderImageMaterials();
+});
+els.materialKindFilter.addEventListener("change", event => { materialKindFilter = event.target.value; renderImageMaterials(); });
 els.manageInsightImages.addEventListener("click", () => {
   setManagementTab("images");
   switchView("runs");
 });
 els.imageGallery.addEventListener("change", (event) => {
+  const mediaField = event.target.dataset.mediaField;
+  if (mediaField) {
+    const item = activeMedia.find(row => row.id === event.target.closest("[data-media-id]")?.dataset.mediaId);
+    if (!item) return;
+    const value = event.target.value.trim();
+    if (mediaField === "kind" && !value) { event.target.value = item.kind; return; }
+    const original = item[mediaField]; item[mediaField] = value;
+    fetch(`/api/media/${encodeURIComponent(item.id)}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:item.kind,runUid:item.runUid,note:item.note})})
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "更新失败。"); renderImageMaterials(); els.imageManagementStatus.textContent = "材料信息已更新。"; })
+      .catch(error => { item[mediaField] = original; renderImageMaterials(); els.imageManagementStatus.textContent = error.message; });
+    return;
+  }
   const field = event.target.dataset.imageField;
   if (!field) return;
   const image = imagesForActiveExperiment().find((item) => item.id === event.target.closest("[data-image-id]")?.dataset.imageId);
   if (!image) return;
+  if (field === "kind" && !event.target.value.trim()) { event.target.value = image.kind || "其他材料"; return; }
   if (field === "useInAgent") {
     if (event.target.checked && imagesForAgent().length >= 3) {
       event.target.checked = false;
@@ -1953,6 +2041,16 @@ els.imageGallery.addEventListener("change", (event) => {
   els.imageManagementStatus.textContent = "图像信息已更新。";
 });
 els.imageGallery.addEventListener("click", (event) => {
+  if (event.target.dataset.mediaAction === "delete") {
+    const id = event.target.closest("[data-media-id]")?.dataset.mediaId;
+    if (!id) return;
+    fetch(`/api/media/${encodeURIComponent(id)}`,{method:"DELETE"}).then(async response => {
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "删除失败。");
+      activeMedia = activeMedia.filter(item => item.id !== id);
+      renderImageMaterials(); els.imageManagementStatus.textContent = "材料已删除。";
+    }).catch(error => { els.imageManagementStatus.textContent = error.message; });
+    return;
+  }
   if (event.target.dataset.imageAction !== "delete") return;
   const id = event.target.closest("[data-image-id]")?.dataset.imageId;
   const experiment = experiments.find((item) => item.id === activeExperimentId);

@@ -11,9 +11,12 @@ const { createStore } = require("./labpilot-store");
 const ROOT = __dirname;
 const DIST = path.join(ROOT, "dist");
 const PORT = Number(process.env.PORT || 4174);
+const MEDIA_DIR = process.env.LABPILOT_MEDIA_DIR || path.join(ROOT, "data", "media");
+const MEDIA_MIME = new Map([["audio/mpeg","mp3"],["audio/wav","wav"],["audio/x-wav","wav"],["audio/ogg","ogg"],["audio/webm","webm"],["audio/mp4","m4a"],["video/mp4","mp4"],["video/webm","webm"],["video/ogg","ogv"]]);
+const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const MODEL_TIMEOUT_MS = 90_000;
 let store;
-function database() { return store ||= createStore(); }
+function database() { return store ||= createStore(process.env.LABPILOT_DB_PATH); }
 function sessionToken(req) { return (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("labpilot_session="))?.slice(17) || ""; }
 function sessionUser(req) { return database().userForToken(sessionToken(req)); }
 function setSessionCookie(req, res, token) { res.setHeader("Set-Cookie", `labpilot_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${req.socket.encrypted ? "; Secure" : ""}`); }
@@ -71,6 +74,23 @@ function readBody(req) {
     req.on("end", () => resolve(body));
     req.on("error", reject);
   });
+}
+function readMediaBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0; let failed = false;
+    req.on("data", chunk => {
+      if (failed) return;
+      size += chunk.length;
+      if (size > MAX_MEDIA_BYTES) { failed = true; reject(Object.assign(new Error("音视频文件不能超过 25 MB。"), { status: 413 })); req.resume(); return; }
+      chunks.push(chunk);
+    });
+    req.on("end", () => { if (!failed) resolve(Buffer.concat(chunks)); });
+    req.on("error", reject);
+  });
+}
+function mediaPath(userId, row) { return path.join(MEDIA_DIR, userId, `${row.id}.${MEDIA_MIME.get(row.mime)}`); }
+function checkExperiment(userId, experimentId) {
+  if (!experimentId || !database().getWorkspace(userId).workspace?.experiments?.some(item => item.id === experimentId)) throw Object.assign(new Error("实验不存在。"), { status: 404 });
 }
 
 function buildPrompt(payload) {
@@ -273,6 +293,65 @@ function serveStatic(req, res) {
 
 const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, "http://localhost");
+  if (requestUrl.pathname === "/api/media" || /^\/api\/media\/[0-9a-f-]+$/.test(requestUrl.pathname)) {
+    try {
+      if (!["GET", "HEAD"].includes(req.method) && !sameOrigin(req)) throw Object.assign(new Error("跨站请求被拒绝。"), { status: 403 });
+      const user = sessionUser(req);
+      if (!user) throw Object.assign(new Error("请先登录。"), { status: 401 });
+      const id = requestUrl.pathname.split("/")[3];
+      if (!id && req.method === "GET") {
+        const experimentId = requestUrl.searchParams.get("experimentId") || "";
+        checkExperiment(user.id, experimentId);
+        sendJson(res,200,{media:database().listMedia(user.id,experimentId)}); return;
+      }
+      if (!id && req.method === "POST") {
+        const experimentId = requestUrl.searchParams.get("experimentId") || "";
+        checkExperiment(user.id, experimentId);
+        const mime = String(req.headers["content-type"] || "").split(";")[0].toLowerCase();
+        if (!MEDIA_MIME.has(mime)) throw Object.assign(new Error("仅支持 MP3、WAV、OGG、WebM 和 MP4 音视频。"), { status: 400 });
+        const name = requestUrl.searchParams.get("name") || "";
+        if (!name.trim() || name.length > 160) throw Object.assign(new Error("文件名无效。"), { status: 400 });
+        if (Number(req.headers["content-length"]) > MAX_MEDIA_BYTES) throw Object.assign(new Error("音视频文件不能超过 25 MB。"), { status: 413 });
+        const data = await readMediaBody(req);
+        if (!data.length) throw Object.assign(new Error("文件为空。"), { status: 400 });
+        const row = database().addMedia(user.id,{experimentId,name,mime,size:data.length,kind:mime.startsWith("audio/") ? "音频结果" : "视频结果"});
+        try { fs.mkdirSync(path.join(MEDIA_DIR,user.id),{recursive:true}); fs.writeFileSync(mediaPath(user.id,row),data,{flag:"wx"}); }
+        catch (error) { database().deleteMedia(user.id,row.id); throw error; }
+        sendJson(res,201,{media:row}); return;
+      }
+      if (!id && req.method === "DELETE") {
+        const experimentId = requestUrl.searchParams.get("experimentId") || "";
+        if (!experimentId) throw Object.assign(new Error("缺少实验 ID。"), { status: 400 });
+        const rows = database().deleteExperimentMedia(user.id,experimentId);
+        for (const row of rows) fs.rmSync(mediaPath(user.id,row),{force:true});
+        sendJson(res,200,{ok:true}); return;
+      }
+      const row = id && database().getMedia(user.id,id);
+      if (!row) throw Object.assign(new Error("材料不存在。"), { status: 404 });
+      if (req.method === "GET" || req.method === "HEAD") {
+        const file = mediaPath(user.id,row);
+        if (!fs.existsSync(file)) throw Object.assign(new Error("材料文件不存在。"), { status: 404 });
+        const size = fs.statSync(file).size;
+        const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+        let start = 0, end = size - 1, status = 200;
+        if (range) {
+          if (range[1]) { start = Number(range[1]); end = range[2] ? Math.min(Number(range[2]),end) : end; }
+          else if (range[2]) start = Math.max(0,size - Number(range[2]));
+          if (start >= size || end < start) { res.writeHead(416,{"Content-Range":`bytes */${size}`}); res.end(); return; }
+          status = 206;
+        }
+        const headers = {"Content-Type":row.mime,"Content-Length":end-start+1,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Accept-Ranges":"bytes"};
+        if (status === 206) headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+        res.writeHead(status,headers);
+        if (req.method === "HEAD") res.end(); else fs.createReadStream(file,{start,end}).pipe(res);
+        return;
+      }
+      if (req.method === "PUT") { sendJson(res,200,{media:database().updateMedia(user.id,id,JSON.parse(await readBody(req)))}); return; }
+      if (req.method === "DELETE") { database().deleteMedia(user.id,id); fs.rmSync(mediaPath(user.id,row),{force:true}); sendJson(res,200,{ok:true}); return; }
+      sendJson(res,405,{error:"Method not allowed"});
+    } catch(error) { sendJson(res,error.status || 500,{error:error.message}); }
+    return;
+  }
   if (requestUrl.pathname.startsWith("/api/auth/") || requestUrl.pathname === "/api/workspace" || requestUrl.pathname.startsWith("/api/analyses")) {
     try {
       if (!["GET", "HEAD"].includes(req.method) && !sameOrigin(req)) throw Object.assign(new Error("跨站请求被拒绝。"), { status: 403 });

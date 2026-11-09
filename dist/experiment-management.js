@@ -76,6 +76,7 @@ function persistWorkspace() {
 }
 async function bootstrapWorkspace() {
   workspaceReady = false; workspaceConflict = false;
+  if (typeof mediaProjectId !== "undefined") { mediaProjectId = ""; activeMedia = []; mediaLoadGeneration++; }
   const response = await fetch("/api/workspace");
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "读取实验空间失败。");

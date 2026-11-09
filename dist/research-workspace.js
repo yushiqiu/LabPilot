@@ -10,13 +10,14 @@
     const run = runs.find(item => item.uid === uid);
     if (!run) return;
     const images = (project()?.images || []).filter(image => image.runUid === uid);
+    const media = (typeof activeMedia !== "undefined" ? activeMedia : []).filter(item => item.runUid === uid);
     document.getElementById("runDetailTitle").textContent = name(run);
     document.getElementById("runDetailBody").innerHTML = `
       <div class="run-detail-meta"><span>${escapeHtml(typeof versionPath === "function" ? versionPath(run.version_id) : "初始版本")}</span><span>${escapeHtml(typeof typePath === "function" ? typePath(run.group) : run.group)}</span><span>ID ${escapeHtml(show(run.id || run.uid))}</span></div>
       <div class="run-detail-grid">${Object.entries(labels).map(([key, label]) => `<div><span>${label}</span><strong>${escapeHtml(show(run[key] ?? (key === "dataset" ? project()?.dataset : "")))}</strong></div>`).join("")}</div>
       <div class="run-detail-note"><strong>实验备注</strong><p>${escapeHtml(show(run.note))}</p></div>
-      <div class="run-detail-artifacts"><strong>关联图像 · ${images.length}</strong>${images.length ? `<div class="run-artifact-grid">${images.map(image => `<figure><img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name)}" /><figcaption>${escapeHtml(image.name)}</figcaption></figure>`).join("")}</div>` : `<p>暂无关联材料。可在「图像材料」中选择这条记录。</p>`}</div>
-      <div class="run-detail-actions"><button type="button" class="secondary-button" data-run-edit="${escapeHtml(uid)}">补充实验设置</button><button type="button" class="secondary-button" data-review-target="images">关联图像材料</button></div>`;
+      <div class="run-detail-artifacts"><strong>关联材料 · ${images.length + media.length}</strong>${images.length || media.length ? `<div class="run-artifact-grid">${images.map(image => `<figure><img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name)}" /><figcaption>${escapeHtml(image.name)}</figcaption></figure>`).join("")}${media.map(item => `<figure>${item.mime.startsWith("audio/") ? `<audio controls preload="none" src="/api/media/${escapeHtml(item.id)}"></audio>` : `<video controls preload="metadata" src="/api/media/${escapeHtml(item.id)}"></video>`}<figcaption>${escapeHtml(item.name)}</figcaption></figure>`).join("")}</div>` : `<p>暂无关联材料。可在「实验材料」中选择这条记录。</p>`}</div>
+      <div class="run-detail-actions"><button type="button" class="secondary-button" data-run-edit="${escapeHtml(uid)}">补充实验设置</button><button type="button" class="secondary-button" data-review-target="images">关联实验材料</button></div>`;
     detail.showModal();
   }
   window.openRunDetail = openDetail;
