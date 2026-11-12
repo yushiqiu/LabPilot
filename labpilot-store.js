@@ -22,6 +22,8 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
     CREATE INDEX IF NOT EXISTS media_user_project ON media(user_id, experiment_id, created_at DESC);
   `);
   if (!db.prepare("PRAGMA table_info(analyses)").all().some(column => column.name === "lineage_json")) db.exec("ALTER TABLE analyses ADD COLUMN lineage_json TEXT NOT NULL DEFAULT ''");
+  if (!db.prepare("PRAGMA table_info(analyses)").all().some(column => column.name === "parent_id")) db.exec("ALTER TABLE analyses ADD COLUMN parent_id TEXT NOT NULL DEFAULT ''");
+  if (!db.prepare("PRAGMA table_info(analyses)").all().some(column => column.name === "context_digest")) db.exec("ALTER TABLE analyses ADD COLUMN context_digest TEXT NOT NULL DEFAULT ''");
   const publicUser = user => user ? ({ id: user.id, username: user.username, email: user.email, org: user.org }) : null;
   async function hashPassword(password, salt) { return (await scrypt(password, salt, 64)).toString("hex"); }
   function tokenHash(token) { return crypto.createHash("sha256").update(token).digest("hex"); }
@@ -81,13 +83,29 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
   }
   function addAnalysis(userId, item) {
     const id = crypto.randomUUID(), now = new Date().toISOString();
-    const row = { id, experimentId: String(item.experimentId || ""), createdAt: now, source: String(item.source || "qwen"), mode: String(item.mode || "review"), scope: String(item.scope || "project"), question: String(item.question || ""), model: String(item.model || ""), recordRefs: item.recordRefs || [], imageRefs: item.imageRefs || [], recordDigest: String(item.recordDigest || ""), answer: String(item.answer || ""), lineage: item.lineage || null, note: "", status: "待核验" };
+    const row = { id, experimentId: String(item.experimentId || ""), createdAt: now, source: String(item.source || "qwen"), mode: String(item.mode || "review"), scope: String(item.scope || "project"), question: String(item.question || ""), model: String(item.model || ""), recordRefs: item.recordRefs || [], imageRefs: item.imageRefs || [], recordDigest: String(item.recordDigest || ""), contextDigest:String(item.contextDigest || ""), answer: String(item.answer || ""), lineage: item.lineage || null, parentId: String(item.parentId || ""), note: "", status: "待核验" };
     if (!row.experimentId || !row.answer || row.answer.length > 200_000) throw Object.assign(new Error("分析结果无效。"), { status: 400 });
-    db.prepare("INSERT INTO analyses(id,user_id,experiment_id,created_at,source,mode,scope,question,model,record_refs,image_refs,record_digest,answer,note,status,lineage_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(id,userId,row.experimentId,now,row.source,row.mode,row.scope,row.question,row.model,JSON.stringify(row.recordRefs),JSON.stringify(row.imageRefs),row.recordDigest,row.answer,row.note,row.status,JSON.stringify(row.lineage));
+    db.prepare("INSERT INTO analyses(id,user_id,experiment_id,created_at,source,mode,scope,question,model,record_refs,image_refs,record_digest,answer,note,status,lineage_json,parent_id,context_digest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").run(id,userId,row.experimentId,now,row.source,row.mode,row.scope,row.question,row.model,JSON.stringify(row.recordRefs),JSON.stringify(row.imageRefs),row.recordDigest,row.answer,row.note,row.status,JSON.stringify(row.lineage),row.parentId,row.contextDigest);
     return row;
   }
   function listAnalyses(userId, experimentId) {
-    return db.prepare("SELECT * FROM analyses WHERE user_id=? AND experiment_id=? ORDER BY created_at DESC LIMIT 100").all(userId,experimentId).map(row => ({ id:row.id, experimentId:row.experiment_id, createdAt:row.created_at, source:row.source, mode:row.mode, scope:row.scope, question:row.question, model:row.model, recordRefs:JSON.parse(row.record_refs), imageRefs:JSON.parse(row.image_refs), recordDigest:row.record_digest, answer:row.answer, lineage:row.lineage_json ? JSON.parse(row.lineage_json) : null, note:row.note, status:row.status }));
+    return db.prepare("SELECT * FROM analyses WHERE user_id=? AND experiment_id=? ORDER BY created_at DESC LIMIT 100").all(userId,experimentId).map(row => ({ id:row.id, experimentId:row.experiment_id, createdAt:row.created_at, source:row.source, mode:row.mode, scope:row.scope, question:row.question, model:row.model, recordRefs:JSON.parse(row.record_refs), imageRefs:JSON.parse(row.image_refs), recordDigest:row.record_digest, contextDigest:row.context_digest || "", answer:row.answer, lineage:row.lineage_json ? JSON.parse(row.lineage_json) : null, parentId:row.parent_id || "", note:row.note, status:row.status }));
+  }
+  function analysisMemory(userId, experimentId, parentId, mode, scope, recordDigest, contextDigest) {
+    if (!parentId) return [];
+    const rows = [], seen = new Set();
+    let cursor = String(parentId);
+    while (cursor && rows.length < 30 && !seen.has(cursor)) {
+      seen.add(cursor);
+      const row = db.prepare("SELECT id,experiment_id,mode,scope,record_digest,context_digest,question,answer,parent_id,source FROM analyses WHERE id=? AND user_id=?").get(cursor,userId);
+      if (!row || row.experiment_id !== experimentId || row.mode !== mode || row.scope !== scope || row.source !== "qwen") throw Object.assign(new Error("这条分析不属于当前实验或研究视角，请开始新话题。"), {status:400});
+      if (row.record_digest !== recordDigest) throw Object.assign(new Error("实验记录已变化，请开始新话题并重新核验结论。"), {status:409});
+      if (row.context_digest && row.context_digest !== contextDigest) throw Object.assign(new Error("实验资料或线索范围已变化，请开始新话题并重新分析。"), {status:409});
+      rows.push({id:row.id,question:row.question.slice(0,600),answer:row.answer.slice(0,2600)});
+      cursor = row.parent_id;
+    }
+    const selected = rows.length > 4 ? [...rows.slice(0,3),rows.at(-1)] : rows;
+    return selected.reverse();
   }
   function updateAnalysis(userId,id,{ note,status }) {
     const existing = db.prepare("SELECT id FROM analyses WHERE user_id=? AND id=?").get(userId,id);
@@ -126,6 +144,6 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
     db.prepare("DELETE FROM media WHERE user_id=? AND experiment_id=?").run(userId,experimentId);
     return rows;
   }
-  return { db, register, login, userForToken, logout, getWorkspace, saveWorkspace, updateProfile, addAnalysis, listAnalyses, updateAnalysis, listMedia, getMedia, addMedia, updateMedia, deleteMedia, deleteExperimentMedia };
+  return { db, register, login, userForToken, logout, getWorkspace, saveWorkspace, updateProfile, addAnalysis, listAnalyses, analysisMemory, updateAnalysis, listMedia, getMedia, addMedia, updateMedia, deleteMedia, deleteExperimentMedia };
 }
 module.exports = { createStore };

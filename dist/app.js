@@ -145,6 +145,8 @@ let activeGroup = "all";
 let activeExperimentId = "exp-fusion";
 let activeAgentMode = "review";
 let lastAgentResult = null;
+let activeAnalysisId = "";
+let activeAnalysisExperimentId = "";
 let currentUserProfile = {
   name: "Researcher",
   email: "researcher@labpilot.demo",
@@ -1035,6 +1037,7 @@ els.claimMatrix.addEventListener("click", event => {
 });
 
 function setAgentMode(mode, options = {}) {
+  if (mode !== activeAgentMode) { activeAnalysisId = ""; renderInsightConversation(); }
   activeAgentMode = agentModes[mode] ? mode : "review";
   if (activeAgentMode !== "lineage" && typeof clearInsightLineage === "function") clearInsightLineage();
   els.agentModes.forEach((item) => item.classList.toggle("active", item.dataset.agentMode === activeAgentMode));
@@ -1328,7 +1331,7 @@ function buildLocalAgentText(errorMessage) {
   return `1. 记录概况\n${reason}当前有 ${runs.length} 条实验记录，${supported.length} 项主张获得初步支持。\n\n2. 可追溯证据\n${claims.map(item => `- ${item.claim}：${item.evidence}`).join("\n")}\n\n3. 待补条件\n${pending.map(item => `- ${item.claim}：${item.gap}`).join("\n") || "仍需独立复现"}\n\n4. 下一轮计划\n${pending.map(item => `- ${item.next}`).join("\n") || "继续复现并归档测量协议"}`;
 }
 
-async function requestQwenInsight({ onProgress = () => {}, onDelta = () => {} } = {}) {
+async function requestQwenInsight({ onProgress = () => {}, onDelta = () => {}, questionOverride, parentAnalysisId = "" } = {}) {
   const focus = window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding : null;
   const scopedRuns = focus ? focus.evidence : runs;
   const imageIds = new Set(scopedRuns.map(run => run.uid));
@@ -1340,7 +1343,8 @@ async function requestQwenInsight({ onProgress = () => {}, onDelta = () => {} } 
       project: { ...getProject(), baselineUid: currentExperiment()?.baselineUid || "" },
       runs: scopedRuns,
       findingContext: focus ? { id: focus.id, title: focus.title, observation: focus.observation, values: focus.values, limits: focus.limits, hypothesis: focus.hypothesis, plan: focus.plan, metric: focus.metric, cost: focus.cost, settings: focus.settings, signature: focus.signature } : null,
-      question: document.getElementById("agentQuestion").value.trim(),
+      question: questionOverride ?? document.getElementById("agentQuestion").value.trim(),
+      parentAnalysisId,
       agentMode: activeAgentMode,
       agentLabel: agentModes[activeAgentMode]?.label,
       agentConfig: getAgentConfig(),
@@ -1380,9 +1384,10 @@ async function requestQwenInsight({ onProgress = () => {}, onDelta = () => {} } 
   return result;
 }
 
-async function runInsightWithFeedback() {
+async function runInsightWithFeedback({ questionOverride, parentAnalysisId = "" } = {}) {
   window.pinAgentOrbit?.();
   renderInsightFocus();
+  const previousOutput = parentAnalysisId ? els.agentOutput.innerHTML : "";
   const original = els.runInsight.textContent;
   els.runInsight.textContent = "生成中...";
   els.runInsight.disabled = true;
@@ -1396,6 +1401,7 @@ async function runInsightWithFeedback() {
     const isLineage = activeAgentMode === "lineage";
     let partial = "", lastPaint = 0;
     const result = await requestQwenInsight({
+      questionOverride, parentAnalysisId,
       onProgress:message => { els.insightStatus.textContent = message; },
       onDelta:chunk => {
         if (isLineage) return;
@@ -1410,8 +1416,17 @@ async function runInsightWithFeedback() {
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
     else if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "qwen" };
-    if (typeof loadAnalysisHistory === "function") loadAnalysisHistory();
+    activeAnalysisId = result.analysis?.id || "";
+    activeAnalysisExperimentId = activeExperimentId;
+    if (parentAnalysisId) document.getElementById("insightFollowupQuestion").value = "";
+    await loadAnalysisHistory();
   } catch (error) {
+    if (parentAnalysisId) {
+      els.agentOutput.innerHTML = previousOutput;
+      els.insightStatus.textContent = error.message;
+      els.insightStatus.className = "status-note empty";
+      return;
+    }
     renderQwenInsight(buildLocalAgentText(error.message));
     if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "local" };
@@ -1426,21 +1441,62 @@ async function runInsightWithFeedback() {
 }
 
 let analysisHistory = [];
+function renderInsightConversation() {
+  const active = activeAnalysisExperimentId === activeExperimentId ? analysisHistory.find(item => item.id === activeAnalysisId) : null;
+  const bar = document.getElementById("insightConversationBar"), turns = document.getElementById("insightConversationTurns"), followup = document.getElementById("insightFollowup");
+  bar.hidden = turns.hidden = followup.hidden = !active;
+  if (!active) { turns.innerHTML = ""; return; }
+  const chain = [], seen = new Set();
+  let cursor = active.parentId;
+  while (cursor && chain.length < 4 && !seen.has(cursor)) {
+    seen.add(cursor);
+    const item = analysisHistory.find(entry => entry.id === cursor);
+    if (!item) break;
+    chain.push(item);
+    cursor = item.parentId;
+  }
+  chain.reverse();
+  document.getElementById("insightConversationLabel").textContent = `${agentModes[active.mode]?.label || "实验分析"} · ${chain.length + 1} 轮对话 · ${active.scope === "finding" ? "选中线索" : "整个实验"}`;
+  turns.hidden = !chain.length;
+  turns.innerHTML = chain.map((item,index) => `<details><summary>${index + 1}. ${escapeHtml(item.question || "初始分析")}</summary><div class="analysis-history-answer">${DiscoveryMarkdown.render(item.answer)}</div></details>`).join("");
+  if (globalThis.crypto?.subtle) {
+    const project = { ...getProject(), baselineUid: currentExperiment()?.baselineUid || "" };
+    const context = { title:project.title,idea:project.idea,experimentName:project.experimentName,dataset:project.dataset,metrics:project.metrics,type:project.type,baselineUid:project.baselineUid,metricDefinitions:project.metricDefinitions,findingId:window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding.id : "" };
+    const hash = value => crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(value))).then(bytes => Array.from(new Uint8Array(bytes),byte => byte.toString(16).padStart(2,"0")).join(""));
+    Promise.all([hash(runs),hash(context)]).then(([recordDigest,contextDigest]) => {
+      if (activeAnalysisId !== active.id || activeAnalysisExperimentId !== activeExperimentId) return;
+      if (active.recordDigest !== recordDigest || active.contextDigest && active.contextDigest !== contextDigest) {
+        followup.hidden = true;
+        document.getElementById("insightConversationLabel").textContent = "实验记录或资料已变化，请开始新话题重新分析";
+      }
+    }).catch(() => {});
+  }
+}
 async function loadAnalysisHistory() {
   const projectId = activeExperimentId;
   const response = await fetch(`/api/analyses?experimentId=${encodeURIComponent(projectId)}`);
   if (!response.ok || projectId !== activeExperimentId) return;
   analysisHistory = (await response.json()).analyses || [];
+  renderInsightConversation();
   document.getElementById("analysisHistoryCount").textContent = String(analysisHistory.length);
   document.getElementById("analysisHistoryList").innerHTML = analysisHistory.length ? analysisHistory.map(item => `<button class="analysis-history-item" type="button" data-analysis-open="${escapeHtml(item.id)}"><strong>${escapeHtml(agentModes[item.mode]?.label || "线索解读")}</strong><span>${escapeHtml(new Date(item.createdAt).toLocaleString("zh-CN"))} · ${item.scope === "project" ? "整个实验" : "选中线索"} · ${item.recordRefs.length} 条记录 · ${escapeHtml(item.status)}</span></button>`).join("") : `<p class="help-text">还没有已保存的模型分析。运行 Agent 后会记录所用的证据范围。</p>`;
 }
 document.getElementById("analysisHistoryList").addEventListener("click", async event => {
   const button = event.target.closest("[data-analysis-open]"); if (!button) return;
   const item = analysisHistory.find(entry => entry.id === button.dataset.analysisOpen); if (!item) return;
+  setAgentMode(item.mode);
+  activeAnalysisId = item.id;
+  activeAnalysisExperimentId = activeExperimentId;
+  renderInsightConversation();
+  renderQwenInsight(item.answer);
   if (item.lineage && typeof setInsightLineage === "function") { setAgentMode("lineage"); setInsightLineage(item.lineage); }
   else if (typeof clearInsightLineage === "function") clearInsightLineage();
   const detail = document.getElementById("analysisHistoryDetail"); detail.hidden = false;
-  detail.innerHTML = `<div class="analysis-history-meta"><strong>${escapeHtml(item.model)} · ${escapeHtml(item.scope === "project" ? "整个实验" : "选中线索")}</strong><span>记录 ${escapeHtml(item.recordRefs.join("、") || "无")} · 图像 ${escapeHtml(item.imageRefs.join("、") || "无")}</span><p>${escapeHtml(item.question || "未填写问题")}</p></div><div class="analysis-history-answer">${DiscoveryMarkdown.render(item.answer)}</div><div class="analysis-history-actions"><label>处理状态<select id="analysisStatus"><option>待核验</option><option>采纳</option><option>搁置</option></select></label><label>研究备注<input id="analysisNote" maxlength="2000" value="${escapeHtml(item.note)}" placeholder="为什么采纳或暂缓" /></label><button type="button" class="secondary-button" id="saveAnalysisNote">保存标注</button></div><p id="analysisNoteStatus" role="status"></p>`;
+  detail.innerHTML = `<div class="analysis-history-meta"><strong>${escapeHtml(item.model)} · ${escapeHtml(item.scope === "project" ? "整个实验" : "选中线索")}</strong><span>记录 ${escapeHtml(item.recordRefs.join("、") || "无")} · 图像 ${escapeHtml(item.imageRefs.join("、") || "无")}</span><p>${escapeHtml(item.question || "未填写问题")}</p></div><div class="analysis-history-answer">${DiscoveryMarkdown.render(item.answer)}</div><button type="button" class="secondary-button" id="resumeAnalysis">继续追问这次分析</button><div class="analysis-history-actions"><label>处理状态<select id="analysisStatus"><option>待核验</option><option>采纳</option><option>搁置</option></select></label><label>研究备注<input id="analysisNote" maxlength="2000" value="${escapeHtml(item.note)}" placeholder="为什么采纳或暂缓" /></label><button type="button" class="secondary-button" id="saveAnalysisNote">保存标注</button></div><p id="analysisNoteStatus" role="status"></p>`;
+  detail.querySelector("#resumeAnalysis").onclick = () => {
+    document.getElementById("insightConversationBar").scrollIntoView({behavior:"smooth",block:"start"});
+    if (!document.getElementById("insightFollowup").hidden) document.getElementById("insightFollowupQuestion").focus();
+  };
   detail.querySelector("#analysisStatus").value = item.status;
   detail.querySelector("#saveAnalysisNote").onclick = async () => {
     const response = await fetch(`/api/analyses/${encodeURIComponent(item.id)}`, {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:detail.querySelector("#analysisStatus").value,note:detail.querySelector("#analysisNote").value})});
@@ -1448,6 +1504,25 @@ document.getElementById("analysisHistoryList").addEventListener("click", async e
     detail.querySelector("#analysisNoteStatus").textContent = response.ok ? "标注已保存。" : data.error || "保存失败。";
     if (response.ok) loadAnalysisHistory();
   };
+});
+document.getElementById("newInsightTopic").addEventListener("click", () => {
+  activeAnalysisId = "";
+  renderInsightConversation();
+  document.getElementById("agentQuestion").focus();
+});
+document.getElementById("sendInsightFollowup").addEventListener("click", async () => {
+  const question = document.getElementById("insightFollowupQuestion").value.trim();
+  if (!question || !activeAnalysisId) return;
+  const button = document.getElementById("sendInsightFollowup");
+  button.disabled = true;
+  try { await runInsightWithFeedback({questionOverride:question,parentAnalysisId:activeAnalysisId}); }
+  finally { button.disabled = false; }
+});
+document.getElementById("insightFollowupQuestion").addEventListener("keydown", event => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    document.getElementById("sendInsightFollowup").click();
+  }
 });
 
 function formatReportRun(run) {
@@ -1822,6 +1897,7 @@ function rerenderAll() {
   renderProfile();
   renderImageMaterials();
   renderEvidenceChain();
+  if (activeAnalysisId) renderInsightConversation();
   drawBarChart();
   drawLineChart();
   if (typeof renderDiscovery === "function") renderDiscovery();
