@@ -1608,6 +1608,7 @@ tbody tr:hover {
 .paper-lineage-related span { color: #8b96a3; font-size: 12px; }
 .paper-lineage-detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .paper-lineage-detail-actions .primary-button { display: inline-flex; align-items: center; min-height: 34px; padding: 7px 12px; text-decoration: none; font-size: 12px; }
+.paper-lineage-detail-actions .secondary-button { display:inline-flex; align-items:center; min-height:34px; padding:7px 12px; text-decoration:none; font-size:12px; }
 .paper-lineage-list-head { display: flex; justify-content: space-between; gap: 8px; margin: 19px 0 10px; color: #27344a; font-size: 13px; }
 .paper-lineage-list-head span { color: #8c785d; font-size: 11px; }
 .paper-lineage-list { min-height: 0; overflow: auto; display: grid; align-content: start; gap: 7px; padding-right: 4px; }

@@ -38,6 +38,16 @@ test("agent lineage keeps only supplied paper and run IDs", () => {
   assert.doesNotMatch(lineageText(result), /invented|fake/);
 });
 
+test("lineage keeps separate arXiv and publication links from retrieved records", () => {
+  const result = parseAgentLineage('{"points":[{"title":"融合改进","sourcePaperIds":["W123"]}]}', [{
+    id:"W123",title:"Fusion Paper",url:"https://arxiv.org/abs/2203.16952",
+    arxivUrl:"https://arxiv.org/abs/2203.16952",doi:"https://doi.org/10.1234/fusion",type:"article",
+  }], []);
+  assert.equal(result.papers[0].arxivUrl,"https://arxiv.org/abs/2203.16952");
+  assert.equal(result.papers[0].doi,"https://doi.org/10.1234/fusion");
+  assert.equal(result.papers[0].type,"article");
+});
+
 test("unlisted paper references become an explicit source gap", () => {
   const result = parseAgentLineage('{"points":[{"title":"新想法","sourcePaperIds":["hallucination"]}]}', [], []);
   assert.deepEqual(result.papers, []);

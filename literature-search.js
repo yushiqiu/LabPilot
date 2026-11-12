@@ -1,4 +1,5 @@
 "use strict";
+const ARXIV_SOURCE_ID = "S4306400194";
 
 function searchQueries(project = {}) {
   const values = [project.title, project.idea].map(value => String(value || "").replace(/\s+/g, " ").trim());
@@ -7,6 +8,22 @@ function searchQueries(project = {}) {
 
 function conferencePreferred(question = "") {
   return /国际会议|会议论文|会议|conference|proceedings|\b(?:CVPR|ICCV|ECCV|NeurIPS|ICLR|ICML|AAAI|ACL|EMNLP|IGARSS)\b/i.test(question);
+}
+function arxivPreferred(question = "") { return /arxiv|预印本|preprint/i.test(question); }
+
+function arxivLink(location) {
+  for (const raw of [location?.landing_page_url,location?.pdf_url]) {
+    try {
+      const url = new URL(raw);
+      if (url.hostname.toLowerCase() === "arxiv.org" || url.hostname.toLowerCase() === "www.arxiv.org") {
+        const match = url.pathname.match(/^\/(?:abs|pdf)\/([a-z0-9.\/-]+?)(?:\.pdf)?$/i);
+        if (match) return `https://arxiv.org/abs/${match[1]}`;
+      }
+    } catch {}
+    const doi = String(raw || "").match(/^https?:\/\/doi\.org\/10\.48550\/arxiv\.([a-z0-9.\/-]+)$/i);
+    if (doi) return `https://arxiv.org/abs/${doi[1]}`;
+  }
+  return "";
 }
 
 function englishTopicQuery(project = {}) {
@@ -47,16 +64,19 @@ function mapWork(work) {
   const venue = String(source.display_name || "").trim().slice(0,180);
   const venueType = String(source.type || "");
   const isConference = type === "conference-paper" || venueType === "conference";
+  const arxivUrl = (work.locations || []).filter(location => location.source?.id === `https://openalex.org/${ARXIV_SOURCE_ID}`).map(arxivLink).find(Boolean) || "";
   const category = isConference ? "会议论文" : type === "preprint" ? "预印本" : venueType === "journal" ? "期刊论文" : "来源待核对";
-  return { id, title, url: doi || work.id, doi, year, type, venue, venueType, isConference,
-    meta: [category, venue, authors, year].filter(Boolean).join(" · "), abstract: abstractText(work.abstract_inverted_index) };
+  return { id, title, url: doi || arxivUrl || work.id, doi, arxivUrl, year, type, venue, venueType, isConference,
+    meta: [category, venue, arxivUrl ? "含 arXiv 版本" : "", authors, year].filter(Boolean).join(" · "), abstract: abstractText(work.abstract_inverted_index) };
 }
 
 async function searchLiterature(project, fetchImpl = fetch, question = "") {
   const queries = searchQueries(project);
   if (!queries.length) throw new Error("请先填写论文标题或研究 Idea，再检索参考文献。");
   const preferConference = conferencePreferred(question);
+  const preferArxiv = arxivPreferred(question);
   const jobs = queries.map(query => ({ query, filter:"type:article|preprint|conference-paper", perPage:6 }));
+  if (preferArxiv) jobs.unshift({ query:englishTopicQuery(project) || queries[0], filter:`locations.source.id:${ARXIV_SOURCE_ID}`, perPage:10 });
   if (preferConference) {
     const topic = englishTopicQuery(project) || queries[0];
     jobs.unshift(
@@ -84,9 +104,18 @@ async function searchLiterature(project, fetchImpl = fetch, question = "") {
   }
   if (!found.size) throw new Error("未检索到相关论文。请完善英文标题或研究 Idea 后重试。");
   const papers = [...found.values()];
+  if (preferConference && preferArxiv) {
+    const conference = papers.filter(paper => paper.isConference).slice(0,4);
+    const arxiv = papers.filter(paper => paper.arxivUrl && !conference.some(item => item.id === paper.id)).slice(0,3);
+    return [...conference,...arxiv,...papers.filter(paper => !conference.some(item => item.id === paper.id) && !arxiv.some(item => item.id === paper.id)).slice(0,8-conference.length-arxiv.length)];
+  }
+  if (preferArxiv) {
+    const arxiv = papers.filter(paper => paper.arxivUrl).slice(0,6).map(paper => ({...paper,url:paper.arxivUrl}));
+    return [...arxiv,...papers.filter(paper => !paper.arxivUrl).slice(0,8-arxiv.length)];
+  }
   if (!preferConference) return papers.slice(0,8);
   const conferences = papers.filter(paper => paper.isConference).slice(0,6);
   return [...conferences,...papers.filter(paper => !paper.isConference).slice(0,8-conferences.length)];
 }
 
-module.exports = { searchQueries, conferencePreferred, englishTopicQuery, abstractText, mapWork, searchLiterature };
+module.exports = { searchQueries, conferencePreferred, arxivPreferred, englishTopicQuery, abstractText, mapWork, searchLiterature };

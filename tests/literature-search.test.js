@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { searchQueries, conferencePreferred, englishTopicQuery, abstractText, mapWork, searchLiterature } = require("../literature-search");
+const { searchQueries, conferencePreferred, arxivPreferred, englishTopicQuery, abstractText, mapWork, searchLiterature } = require("../literature-search");
 
 test("OpenAlex work mapping keeps verifiable IDs, DOI and abstract", () => {
   const paper = mapWork({ id: "https://openalex.org/W123", display_name: "A Study", doi: "https://doi.org/10.1234/study", publication_year: 2024, abstract_inverted_index: { Fusion: [0], improves: [1], accuracy: [2] } });
@@ -56,4 +56,37 @@ test("conference preference queries verified conference sources before journal f
   assert.equal(papers[0].isConference,true);
   assert.match(papers[0].meta,/会议论文.*IEEE International/);
   assert.equal(papers[1].isConference,false);
+});
+
+test("published work exposes its arXiv copy separately from the formal DOI", () => {
+  const paper = mapWork({
+    id:"https://openalex.org/W123",display_name:"Multimodal Fusion",type:"article",
+    doi:"https://doi.org/10.1234/fusion",
+    primary_location:{source:{type:"journal",display_name:"Research Journal"}},
+    locations:[{source:{id:"https://openalex.org/S4306400194"},landing_page_url:"http://arxiv.org/abs/2203.16952"}],
+  });
+  assert.equal(paper.url,"https://doi.org/10.1234/fusion");
+  assert.equal(paper.arxivUrl,"https://arxiv.org/abs/2203.16952");
+  assert.match(paper.meta,/期刊论文.*含 arXiv 版本/);
+  assert.equal(mapWork({id:"https://openalex.org/W124",display_name:"Retracted",is_retracted:true}),null);
+});
+
+test("arXiv preference searches repository locations and puts readable preprints first", async () => {
+  const urls = [];
+  const fakeFetch = async url => {
+    urls.push(url);
+    const arxiv = url.searchParams.get("filter") === "locations.source.id:S4306400194";
+    return {ok:true,json:async () => ({results:arxiv ? [{
+      id:"https://openalex.org/W123",display_name:"Remote sensing fusion",type:"article",
+      doi:"https://doi.org/10.1234/fusion",
+      locations:[{source:{id:"https://openalex.org/S4306400194"},pdf_url:"https://arxiv.org/pdf/2203.16952.pdf"}],
+    }] : [{id:"https://openalex.org/W456",display_name:"Journal fallback",type:"article"}]})};
+  };
+  assert.equal(arxivPreferred("优先 arXiv 上的预印本"),true);
+  const papers = await searchLiterature({title:"遥感场景分类中的多模态融合"},fakeFetch,"优先 arXiv");
+  assert.equal(urls[0].searchParams.get("filter"),"locations.source.id:S4306400194");
+  assert.match(urls[0].searchParams.get("search"),/remote sensing/);
+  assert.deepEqual(papers.map(paper => paper.id),["W123","W456"]);
+  assert.equal(papers[0].url,"https://arxiv.org/abs/2203.16952");
+  assert.equal(papers[0].doi,"https://doi.org/10.1234/fusion");
 });

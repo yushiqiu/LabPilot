@@ -1406,7 +1406,7 @@ async function runInsightWithFeedback() {
       },
     });
     renderQwenInsight(result.text);
-    if (result.timing) els.insightStatus.textContent = `已生成 · ${isLineage ? `候选会议 ${result.retrieval?.conferenceCount || 0} 篇、引用会议 ${result.lineage?.papers?.filter(paper => paper.isConference).length || 0} 篇 · 文献检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}模型首字 ${(result.timing.firstTokenMs / 1000).toFixed(1)} 秒 · 总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
+    if (result.timing) els.insightStatus.textContent = `已生成 · ${isLineage ? `候选会议 ${result.retrieval?.conferenceCount || 0}、arXiv ${result.retrieval?.arxivCount || 0} 篇；引用会议 ${result.lineage?.papers?.filter(paper => paper.isConference).length || 0}、arXiv ${result.lineage?.papers?.filter(paper => paper.arxivUrl).length || 0} 篇 · 文献检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}模型首字 ${(result.timing.firstTokenMs / 1000).toFixed(1)} 秒 · 总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
     else if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "qwen" };
