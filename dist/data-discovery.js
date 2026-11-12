@@ -73,15 +73,13 @@ function renderDiscovery() {
     const stored = discoveryNotebook().find(note => note.finding.id === item.id);
     const verification = stored?.verification;
     const review = verification ? VerificationWorkflow.evaluate(stored, runs, getProject()) : null;
-    return `<article class="discovery-card ${item.id === discoverySelection ? "selected" : ""}">
+    return `<article class="discovery-card ${item.id === discoverySelection ? "selected" : ""}" data-finding="${escapeHtml(item.id)}" tabindex="0" aria-label="查看${escapeHtml(item.title)}的证据">
       <span class="discovery-kind">${discoveryLabels[item.kind]} · ${item.notebook ? escapeHtml(discoveryState(item)) : "探索性发现"}</span>
       <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.observation)}</p>
-      <div class="discovery-card-actions"><button class="text-button" data-discovery-action="select" data-finding="${escapeHtml(item.id)}">查看证据</button>
-      <button class="text-button" data-discovery-action="save" data-finding="${escapeHtml(item.id)}">${stored ? "更新保存" : "保存线索"}</button>
-      <button class="text-button" data-discovery-action="plan" data-finding="${escapeHtml(item.id)}">${verification ? "查看验证任务" : "建立验证任务"}</button></div>
-      ${item.notebook?.planned ? `<div class="discovery-plan"><strong>${verification ? escapeHtml(verification.name) : "验证计划"}</strong><p>${escapeHtml(verification?.steps || item.plan)}</p>
-        ${review ? `<span class="verification-status verification-${review.state}">${escapeHtml(review.label)}</span><p>${escapeHtml(review.detail)}</p><small>新证据：${review.refs.length ? escapeHtml(review.refs.join("、")) : "尚无"}</small><div class="verification-actions"><button class="text-button" data-discovery-action="import-validation" data-finding="${escapeHtml(item.id)}">导入本轮结果</button>${currentExperiment().isDemo && review.state === "empty" ? `<button class="text-button" data-discovery-action="demo-validation" data-finding="${escapeHtml(item.id)}">填入模拟验证结果</button>` : ""}</div>` : `<button class="text-button" data-discovery-action="plan" data-finding="${escapeHtml(item.id)}">创建独立验证版本</button>`}
-      </div>` : ""}
+      ${review ? `<span class="verification-status verification-${review.state}">${escapeHtml(review.label)}</span>` : ""}
+      <div class="discovery-card-actions"><button class="text-button discovery-card-primary" data-discovery-action="plan" data-finding="${escapeHtml(item.id)}">${verification ? "查看验证任务" : "建立验证任务"}</button>
+      <details class="discovery-card-more"><summary>更多</summary><div class="discovery-card-menu"><button type="button" data-discovery-action="save" data-finding="${escapeHtml(item.id)}">${stored ? "更新保存" : "保存线索"}</button>${verification ? `<button type="button" data-discovery-action="import-validation" data-finding="${escapeHtml(item.id)}">导入本轮结果</button>${currentExperiment().isDemo && review?.state === "empty" ? `<button type="button" data-discovery-action="demo-validation" data-finding="${escapeHtml(item.id)}">填入模拟验证结果</button>` : ""}` : ""}</div></details></div>
+      ${item.notebook?.planned ? `<details class="discovery-plan"><summary>${verification ? escapeHtml(verification.name) : "验证计划"}</summary><p>${escapeHtml(verification?.steps || item.plan)}</p>${review ? `<p>${escapeHtml(review.detail)}</p><small>新证据：${review.refs.length ? escapeHtml(review.refs.join("、")) : "尚无"}</small>` : ""}</details>` : ""}
     </article>`;
   }).join("") || `<div class="panel discovery-empty"><h3>${discoveryTab === "saved" ? "尚未保存研究线索" : "当前范围未触发发现规则"}</h3><p>${discoveryTab === "saved" ? "在自动发现中保存现象，或加入验证计划。" : gaps + " 先补齐对照关系与配置，再重新分析。"}</p><button class="text-button" data-discovery-action="${runs.length ? "metadata" : "manage"}">${runs.length ? "补充实验设置" : "前往实验管理"}</button></div>`;
   if (items.length > 50) $("discoveryCards").insertAdjacentHTML("beforeend", '<p class="help-text">当前展示前 50 条，请按方向或范围继续筛选。</p>');
@@ -91,14 +89,18 @@ function renderDiscoveryEvidence() {
   const finding = selectedDiscovery();
   const rows = finding ? finding.evidence : discoveryScope.slice(0, 8);
   $("discoveryEvidenceTitle").textContent = finding ? finding.title : "原始记录预览";
-  $("discoveryEvidenceNote").textContent = finding ? `${finding.evidence.length} 条参与计算的记录 · ${discoveryState(finding)}` : "以下预览前 8 条。补齐对照关系和配置，有助于发现可核验的现象。";
-  const definitions = metricDefinitions().map(d => [finding?.metricDefinition, finding?.costDefinition].find(s => s?.id === d.id) || d)
-    .filter(d => [finding?.metric, finding?.cost].includes(d.id) || rows.some(r => Number.isFinite(metricValue(r, d.id))))
-    .sort((a, b) => ([finding?.metric, finding?.cost].includes(a.id) ? (a.id === finding?.metric ? -2 : -1) : 0) - ([finding?.metric, finding?.cost].includes(b.id) ? (b.id === finding?.metric ? -2 : -1) : 0));
-  const columns = ["id", "version_id", "experiment", "model", "seed", ...definitions.map(d => d.id), "dataset", "split", "config_id", "lr", "batch", "hardware", "baseline_id", "baseline_version_id", "variant", ...new Set(rows.flatMap(r => Object.keys(r.extraFields || {}).map(k => "extra:" + k)))];
+  $("discoveryEvidenceNote").textContent = finding ? `${finding.evidence.length} 条参与计算的记录 · ${discoveryState(finding)} · 点击记录 ID 查看完整配置` : "以下预览前 8 条。点击记录 ID 查看完整配置；补齐对照关系和配置有助于核验现象。";
+  const metric = finding?.metric || $("discoveryMetric").value, cost = finding?.cost || $("discoveryCost").value;
+  const definitions = [...metricDefinitions(), ...[finding?.metricDefinition, finding?.costDefinition].filter(d => d && !metricDefinition(d.id))]
+    .map(d => [finding?.metricDefinition, finding?.costDefinition].find(s => s?.id === d.id) || d);
+  const primary = definitions.find(d => d.id === metric), secondary = definitions.find(d => d.id === cost);
+  const keyColumns = [primary?.id, secondary?.id !== primary?.id && rows.some(r => Number.isFinite(metricValue(r, cost))) ? secondary?.id : ""].filter(Boolean);
+  const columns = ["id", ...keyColumns, "model", "experiment", "seed", "version_id"];
   const label = c => { const d = definitions.find(d => d.id === c); return d ? `${d.name}${d.unit ? ` (${d.unit})` : ""}` : c.startsWith("extra:") ? c.slice(6) : fieldNames[c] || c; };
   const cell = (r, c) => { const d = definitions.find(d => d.id === c); if (d) return MetricSchema.format(metricValue(r, c), d); if (c.startsWith("extra:")) { const extra = r.extraFields?.[c.slice(6)]; return typeof extra === "object" ? JSON.stringify(extra) : extra ?? "—"; } return c.endsWith("version_id") && r[c] ? versionPath(r[c]) : typeof r[c] === "number" ? discoveryNumber(r[c]) : r[c] || (c === "dataset" ? getProject().dataset : "—"); };
-  $("discoveryEvidence").innerHTML = `<table><thead><tr>${columns.map(c => `<th>${escapeHtml(label(c))}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${columns.map(c => `<td>${escapeHtml(cell(r, c))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${columns.length}">暂无实验记录。可先导入表格，或查看独立的模拟示例。</td></tr>`}</tbody></table>`;
+  const widths = columns.map((_, index) => index === 0 ? 168 : index <= keyColumns.length ? 116 : 150);
+  const pin = index => index <= keyColumns.length ? ` class="discovery-pinned" style="--pin-left:${widths.slice(0,index).reduce((sum,width) => sum + width,0)}px;--pin-width:${widths[index]}px"` : "";
+  $("discoveryEvidence").innerHTML = `<table class="discovery-evidence-table"><colgroup>${widths.map((width,index) => index <= keyColumns.length ? `<col style="width:${width}px">` : "<col>").join("")}</colgroup><thead><tr>${columns.map((c,index) => `<th${pin(index)} title="${escapeHtml(label(c))}">${escapeHtml(label(c))}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${columns.map((c,index) => `<td${pin(index)} title="${escapeHtml(cell(r,c))}">${c === "id" ? `<button type="button" class="run-detail-link" data-discovery-run="${escapeHtml(DiscoveryEngine.ref(r))}">${escapeHtml(cell(r,c))}</button>` : escapeHtml(cell(r,c))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${columns.length}">暂无实验记录。可先导入表格，或查看独立的模拟示例。</td></tr>`}</tbody></table>`;
   if (!finding) $("discoveryExplanation").innerHTML = "";
   else {
     const cached = discoveryAgentCache.get(discoveryCacheKey(finding));
@@ -204,7 +206,13 @@ $("verificationForm").onsubmit = event => {
   $("verificationDialog").close(); discoveryTab = "saved"; discoverySelection = finding.id; renderDiscovery();
 };
 $("discoveryCards").onclick = event => {
-  const button = event.target.closest("[data-discovery-action]"); if (!button) return;
+  const button = event.target.closest("[data-discovery-action]");
+  if (!button) {
+    if (event.target.closest("details,button,a")) return;
+    const card = event.target.closest(".discovery-card[data-finding]");
+    if (card) { discoverySelection = card.dataset.finding; renderDiscovery(); }
+    return;
+  }
   if (button.dataset.discoveryAction === "metadata") { openDiscoveryRecord(); return; }
   if (button.dataset.discoveryAction === "manage") { switchView("runs"); return; }
   const item = discoveryItems().find(f => f.id === button.dataset.finding); if (!item) return;
@@ -218,6 +226,22 @@ $("discoveryCards").onclick = event => {
   }
   if (button.dataset.discoveryAction === "demo-validation") { addDemoValidation(item); return; }
   renderDiscovery();
+};
+$("discoveryCards").onkeydown = event => {
+  if (event.target?.matches(".discovery-card[data-finding]") && ["Enter", " "].includes(event.key)) {
+    event.preventDefault();
+    discoverySelection = event.target.dataset.finding;
+    renderDiscovery();
+    [...$("discoveryCards").querySelectorAll(".discovery-card")].find(card => card.dataset.finding === discoverySelection)?.focus();
+  }
+};
+$("discoveryEvidence").onclick = event => {
+  const button = event.target.closest("[data-discovery-run]");
+  if (!button) return;
+  const run = runs.find(item => DiscoveryEngine.ref(item) === button.dataset.discoveryRun);
+  if (!run) { $("discoveryEvidenceNote").textContent = "原始记录已变化，请重新分析后查看详情。"; return; }
+  if (!run.uid) { run.uid = crypto.randomUUID(); saveActiveExperiment(); }
+  window.openRunDetail?.(run.uid);
 };
 function addDemoValidation(finding) {
   const entry = discoveryNotebook().find(note => note.finding.id === finding.id), versionId = entry?.verification?.versionId;

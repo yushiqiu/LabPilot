@@ -2,7 +2,7 @@
   "use strict";
   const detail = document.getElementById("runDetailDialog");
   const compareDialog = document.getElementById("runCompareDialog");
-  const labels = { dataset: "数据集", split: "数据划分", config_id: "训练配置", lr: "学习率", batch: "Batch", seed: "Seed", hardware: "硬件", accuracy: "Accuracy", f1: "F1", loss: "Loss", params: "参数量", flops: "FLOPs", latency: "推理延迟", code_ref:"代码版本", data_ref:"数据版本", eval_ref:"评估脚本", command:"运行命令", log_url:"日志链接" };
+  const labels = { dataset: "数据集", split: "数据划分", config_id: "训练配置", baseline_id: "对照记录 ID", baseline_version_id: "对照版本", variant: "干预因素", lr: "学习率", batch: "Batch", seed: "Seed", hardware: "硬件", accuracy: "Accuracy", f1: "F1", loss: "Loss", params: "参数量", flops: "FLOPs", latency: "推理延迟", code_ref:"代码版本", data_ref:"数据版本", eval_ref:"评估脚本", command:"运行命令", log_url:"日志链接" };
   const show = value => value === null || value === undefined || value === "" || value === "-" ? "未记录" : String(value);
   const project = () => experiments.find(item => item.id === activeExperimentId);
   const name = run => `${run.experiment} · ${run.model}`;
@@ -11,10 +11,12 @@
     if (!run) return;
     const images = (project()?.images || []).filter(image => image.runUid === uid);
     const media = (typeof activeMedia !== "undefined" ? activeMedia : []).filter(item => item.runUid === uid);
+    const customMetrics = (project()?.metricDefinitions || []).filter(definition => definition.id?.startsWith("m_")).map(definition => [definition.name, MetricSchema.format(MetricSchema.value(run,definition.id),definition)]);
+    const extraFields = Object.entries(run.extraFields || {}).map(([key,value]) => [key,typeof value === "object" && value !== null ? JSON.stringify(value) : value]);
     document.getElementById("runDetailTitle").textContent = name(run);
     document.getElementById("runDetailBody").innerHTML = `
       <div class="run-detail-meta"><span>${escapeHtml(typeof versionPath === "function" ? versionPath(run.version_id) : "初始版本")}</span><span>${escapeHtml(typeof typePath === "function" ? typePath(run.group) : run.group)}</span><span>ID ${escapeHtml(show(run.id || run.uid))}</span></div>
-      <div class="run-detail-grid">${Object.entries(labels).map(([key, label]) => `<div><span>${label}</span><strong>${escapeHtml(show(run[key] ?? (key === "dataset" ? project()?.dataset : "")))}</strong></div>`).join("")}</div>
+      <div class="run-detail-grid">${[...Object.entries(labels).map(([key,label]) => [label,key === "baseline_version_id" && run[key] ? versionPath(run[key]) : run[key] ?? (key === "dataset" ? project()?.dataset : "")]),...customMetrics,...extraFields].map(([label,value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(show(value))}</strong></div>`).join("")}</div>
       <div class="run-detail-note"><strong>实验备注</strong><p>${escapeHtml(show(run.note))}</p></div>
       <div class="run-detail-artifacts"><strong>关联材料 · ${images.length + media.length}</strong>${images.length || media.length ? `<div class="run-artifact-grid">${images.map(image => `<figure><img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name)}" /><figcaption>${escapeHtml(image.name)}</figcaption></figure>`).join("")}${media.map(item => `<figure>${item.mime.startsWith("audio/") ? `<audio controls preload="none" src="/api/media/${escapeHtml(item.id)}"></audio>` : `<video controls preload="metadata" src="/api/media/${escapeHtml(item.id)}"></video>`}<figcaption>${escapeHtml(item.name)}</figcaption></figure>`).join("")}</div>` : `<p>暂无关联材料。可在「实验材料」中选择这条记录。</p>`}</div>
       <div class="run-detail-actions"><button type="button" class="secondary-button" data-run-edit="${escapeHtml(uid)}">补充实验设置</button><button type="button" class="secondary-button" data-review-target="images">关联实验材料</button></div>`;
