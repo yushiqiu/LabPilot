@@ -21,3 +21,15 @@ test("literature search queries title and idea and deduplicates server records",
   assert.deepEqual(searchQueries({ title: "a", idea: "" }), []);
   await assert.rejects(searchLiterature({ title: "" }, fakeFetch), /填写论文标题/);
 });
+
+test("literature queries start together and keep the title result first", async () => {
+  const started = [];
+  const fakeFetch = async url => {
+    started.push(url.searchParams.get("search"));
+    await new Promise(resolve => setTimeout(resolve, started.length === 1 ? 30 : 5));
+    return {ok:true,json:async () => ({results:[{id:`https://openalex.org/W${url.searchParams.get("search").includes("Title") ? 1 : 2}`,display_name:"Paper"}]})};
+  };
+  const papers = await searchLiterature({title:"Title query",idea:"Idea query"},fakeFetch);
+  assert.deepEqual(started,["Title query","Idea query"]);
+  assert.deepEqual(papers.map(paper => paper.id),["W1","W2"]);
+});

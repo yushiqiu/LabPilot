@@ -5,8 +5,26 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   })[character]);
 
+  function linkify(value) {
+    const text = String(value);
+    const pattern = /https?:\/\/[^\s<>"'`*，。；、）】]+/gi;
+    let html = "", offset = 0;
+    for (const match of text.matchAll(pattern)) {
+      html += escape(text.slice(offset, match.index));
+      const raw = match[0], urlText = raw.replace(/[.,;!?]+$/, "");
+      try {
+        const url = new URL(urlText);
+        if (["http:","https:"].includes(url.protocol) && !url.username && !url.password) html += `<a href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">${escape(urlText)}</a>`;
+        else html += escape(urlText);
+      } catch { html += escape(urlText); }
+      html += escape(raw.slice(urlText.length));
+      offset = match.index + raw.length;
+    }
+    return html + escape(text.slice(offset));
+  }
+
   function inline(value) {
-    return escape(value)
+    return linkify(value)
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   }
@@ -62,7 +80,7 @@
     return blocks.join("\n");
   }
 
-  const api = { render };
+  const api = { render, linkify };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DiscoveryMarkdown = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -70,7 +70,7 @@ function renderPaperLineageDetail() {
   const url = isPaper ? PaperLineageModel.paperUrl(item.url) : "";
   const techniqueLinks = !isPaper && !isTechnique ? (item.techniqueIds || []).map(id => project.techniques.find(value => value.id === id)).filter(Boolean).map(value => `<button type="button" data-lineage-select="technique:${escapeHtml(value.id)}">${escapeHtml(value.name)}</button>`).join("") : "";
   target.innerHTML = `<span class="paper-lineage-detail-kicker">${isPaper ? "REFERENCE PAPER" : isTechnique ? "RELATED TECHNIQUE" : "INNOVATION SUGGESTION"}</span>
-    <h3>${escapeHtml(item.title || item.name)}</h3>
+    <h3>${url ? `<a class="paper-title-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || item.name)} ↗</a>` : escapeHtml(item.title || item.name)}</h3>
     ${isPaper ? `<p class="paper-lineage-meta">${escapeHtml(item.meta || "OpenAlex 书目记录")}</p><p>${escapeHtml(item.abstract || "暂无摘要；技术关联仅为候选，请核对原文。")}</p>` : isTechnique ? `<p>${escapeHtml(item.description || "相关技术，需核对论文原文。")}</p>` : `<p>${escapeHtml(item.description || "尚未补充改进思路。")}</p><p><strong>关联依据：</strong>${escapeHtml(item.sourceReason || "待核对原文")}</p><p><strong>实验记录：</strong>${escapeHtml(item.recordIds?.join("、") || "尚无直接证据")}</p><p><strong>下一步：</strong>${escapeHtml(item.validation || "待设计验证")}</p>`}
     <div class="paper-lineage-related"><strong>${isPaper || isTechnique ? "关联创新建议" : "参考论文"}</strong>${links || `<span>暂无关联</span>`}</div>
     ${techniqueLinks ? `<div class="paper-lineage-related"><strong>相关技术</strong>${techniqueLinks}</div>` : ""}
@@ -82,7 +82,11 @@ function renderPaperLineageList() {
     ...project.innovationPoints.map(point => ({ ...point, nodeId: `point:${point.id}`, type: "创新点", count: `${point.paperIds.length} 篇参考论文` })),
     ...project.referencePapers.map(paper => ({ ...paper, nodeId: `paper:${paper.id}`, type: "论文", count: project.innovationPoints.filter(point => point.paperIds.includes(paper.id)).length + " 个创新点" })),
     ...project.techniques.map(technique => ({ ...technique, nodeId: `technique:${technique.id}`, type: "技术", count: project.innovationPoints.filter(point => (point.techniqueIds || []).includes(technique.id)).length + " 个创新建议" })),
-  ].map(item => `<button type="button" class="paper-lineage-list-item ${item.nodeId === lineageState.selected ? "active" : ""}" data-lineage-select="${escapeHtml(item.nodeId)}"><span class="paper-lineage-list-dot ${item.type === "创新点" ? "point" : item.type === "技术" ? "technique" : ""}"></span><span><small>${item.type} · ${item.count}</small><strong>${escapeHtml(item.title || item.name)}</strong></span><span aria-hidden="true">↗</span></button>`).join("") || '<p class="help-text">本次输出尚无可展示的关系。</p>';
+  ].map(item => {
+    const url = item.type === "论文" ? PaperLineageModel.paperUrl(item.url) : "";
+    const button = `<button type="button" class="paper-lineage-list-item ${item.nodeId === lineageState.selected ? "active" : ""}" data-lineage-select="${escapeHtml(item.nodeId)}"><span class="paper-lineage-list-dot ${item.type === "创新点" ? "point" : item.type === "技术" ? "technique" : ""}"></span><span><small>${item.type} · ${item.count}</small><strong>${escapeHtml(item.title || item.name)}</strong></span><span aria-hidden="true">${url ? "" : "↗"}</span></button>`;
+    return url ? `<div class="paper-lineage-list-row">${button}<a class="paper-lineage-open" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="打开论文：${escapeHtml(item.title)}">↗</a></div>` : button;
+  }).join("") || '<p class="help-text">本次输出尚无可展示的关系。</p>';
 }
 
 lineageElement("paperLineageDetail").onclick = event => {

@@ -5,6 +5,7 @@ const { loadSources, readSource } = require("./sync-sources");
 const DiscoveryEngine = require("./dist/discovery-engine");
 const PaperLineageModel = require("./dist/paper-lineage-model");
 const { searchLiterature } = require("./literature-search");
+const { collectQwenStream } = require("./qwen-stream");
 const ResearchReview = require("./dist/research-review");
 const { createStore } = require("./labpilot-store");
 
@@ -208,7 +209,7 @@ function getValidImages(images) {
     .slice(0, 3);
 }
 
-async function callQwen(payload) {
+async function callQwen(payload, { onDelta, signal } = {}) {
   const apiKey = process.env.DASHSCOPE_API_KEY;
   if (!apiKey) {
     throw new Error("DASHSCOPE_API_KEY is not configured");
@@ -228,45 +229,44 @@ async function callQwen(payload) {
     : prompt;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    signal: controller.signal,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        {
-          role: "system",
-          content: "你是严谨的深度学习科研 Agent，擅长理解实验表格、训练曲线、混淆矩阵、可视化样例和论文 idea，并把它们转化为可复现实验计划与论文证据链。",
-        },
-        {
-          role: "user",
-          content: userContent,
-        },
-      ],
-      temperature: 0.35,
-    }),
-  }).catch((error) => {
-    if (controller.signal.aborted) {
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once:true });
+  try {
+    const depth = payload.agentConfig?.depth;
+    const maxTokens = payload.agentMode === "lineage" ? 2800 : depth === "快速判断" ? 900 : depth === "深度复盘" ? 2800 : 1800;
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: "你是严谨的深度学习科研 Agent，擅长理解实验表格、训练曲线、混淆矩阵、可视化样例和论文 idea，并把它们转化为可复现实验计划与论文证据链。" },
+          { role: "user", content: userContent },
+        ],
+        temperature: 0.35,
+        max_tokens: maxTokens,
+        stream: Boolean(onDelta),
+      }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data?.error?.message || data?.message || `Qwen request failed: ${response.status}`);
+    }
+    if (onDelta) return await collectQwenStream(response.body,onDelta);
+    const data = await response.json().catch(() => ({}));
+    if (data?.choices?.[0]?.finish_reason === "length") throw new Error("模型输出达到长度上限，请改用快速判断或缩小分析范围。");
+    const text = data?.choices?.[0]?.message?.content;
+    if (!text) throw new Error("Qwen returned an empty response");
+    return text;
+  } catch (error) {
+    if (controller.signal.aborted && !signal?.aborted) {
       const timeoutError = new Error("模型响应超过 90 秒，请稍后重试");
       timeoutError.code = "MODEL_TIMEOUT";
       throw timeoutError;
     }
     throw error;
-  }).finally(() => clearTimeout(timeout));
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = data?.error?.message || data?.message || `Qwen request failed: ${response.status}`;
-    throw new Error(message);
-  }
-
-  const text = data?.choices?.[0]?.message?.content;
-  if (!text) throw new Error("Qwen returned an empty response");
-  return text;
+  } finally { clearTimeout(timeout); signal?.removeEventListener("abort",abort); }
 }
 
 function serveStatic(req, res) {
@@ -405,13 +405,33 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url === "/api/insight") {
+    let streaming = false;
+    const sendEvent = (type, data) => { if (!res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
     try {
       if (!sameOrigin(req)) throw Object.assign(new Error("跨站请求被拒绝。"), { status: 403 });
       if (!sessionUser(req)) throw Object.assign(new Error("请先登录。"), { status: 401 });
       const body = await readBody(req);
       const payload = JSON.parse(body || "{}");
+      const started = Date.now();
+      streaming = String(req.headers.accept || "").includes("text/event-stream");
+      const abortController = new AbortController();
+      if (streaming) {
+        res.writeHead(200, { "Content-Type":"text/event-stream; charset=utf-8", "Cache-Control":"no-cache, no-transform", "X-Accel-Buffering":"no" });
+        res.on("close", () => { if (!res.writableEnded) abortController.abort(); });
+        sendEvent("progress",{message:payload.agentMode === "lineage" ? "正在检索参考论文…" : "已提交模型，正在生成…"});
+      }
       const retrievedPapers = payload.agentMode === "lineage" ? await searchLiterature(payload.project || {}) : [];
-      const raw = await callQwen({ ...payload, retrievedPapers });
+      const searchMs = Date.now() - started;
+      if (streaming && retrievedPapers.length) sendEvent("progress",{message:`已检索 ${retrievedPapers.length} 篇论文，正在匹配研究线索…`});
+      const modelStarted = Date.now();
+      let firstTokenMs = null;
+      const raw = await callQwen({ ...payload, retrievedPapers }, streaming ? { signal:abortController.signal, onDelta:chunk => {
+        if (firstTokenMs === null) {
+          firstTokenMs = Date.now() - modelStarted;
+          if (payload.agentMode === "lineage") sendEvent("progress",{message:"模型已开始回复，正在整理知识关联…"});
+        }
+        if (payload.agentMode !== "lineage") sendEvent("delta",{text:chunk});
+      } } : {});
       const lineage = payload.agentMode === "lineage" ? PaperLineageModel.parseAgentLineage(raw, retrievedPapers, payload.runs || []) : null;
       const text = lineage ? PaperLineageModel.lineageText(lineage) : raw;
       const analysis = payload.experimentId ? database().addAnalysis(sessionUser(req).id, {
@@ -421,9 +441,12 @@ const server = http.createServer(async (req, res) => {
         imageRefs:(payload.images || []).map(image => image.id || image.name || "").filter(Boolean),
         recordDigest:require("node:crypto").createHash("sha256").update(JSON.stringify(payload.runs || [])).digest("hex"), answer:text, lineage,
       }) : null;
-      sendJson(res, 200, { text, lineage, provider: "qwen", analysis });
+      const result = { text, lineage, provider:"qwen", analysis, timing:{ searchMs, modelMs:Date.now()-modelStarted, firstTokenMs, totalMs:Date.now()-started } };
+      if (streaming) { sendEvent("done",result); res.end(); }
+      else sendJson(res, 200, result);
     } catch (error) {
-      sendJson(res, error.status || (error.code === "MODEL_TIMEOUT" ? 504 : 500), { error: error.message });
+      if (streaming) { sendEvent("error",{error:error.message}); res.end(); }
+      else sendJson(res, error.status || (error.code === "MODEL_TIMEOUT" ? 504 : 500), { error: error.message });
     }
     return;
   }

@@ -18,6 +18,12 @@ test("model text cannot inject HTML into discovery output", () => {
   assert.match(html, /<strong>&lt;script&gt;bad\(\)&lt;\/script&gt;<\/strong>/);
 });
 
+test("paper DOI links open safely and trailing punctuation stays outside", () => {
+  const html = render("参考论文：https://doi.org/10.11834/jig.260206。<script>alert(1)</script>");
+  assert.match(html, /<a href="https:\/\/doi\.org\/10\.11834\/jig\.260206" target="_blank" rel="noopener noreferrer">https:\/\/doi\.org\/10\.11834\/jig\.260206<\/a>。/);
+  assert.doesNotMatch(html, /<script>/);
+});
+
 test("report preview renders evidence tables as readable HTML", () => {
   const html = render("# 报告\n\n| 主张 | 状态 |\n| --- | --- |\n| 性能提升 | 待核验 |",);
   assert.match(html, /<table>/);

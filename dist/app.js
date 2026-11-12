@@ -1076,7 +1076,7 @@ function escapeHtml(value) {
 }
 
 function formatInline(value) {
-  return escapeHtml(value)
+  return DiscoveryMarkdown.linkify(value)
     .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
 }
@@ -1328,13 +1328,13 @@ function buildLocalAgentText(errorMessage) {
   return `1. 记录概况\n${reason}当前有 ${runs.length} 条实验记录，${supported.length} 项主张获得初步支持。\n\n2. 可追溯证据\n${claims.map(item => `- ${item.claim}：${item.evidence}`).join("\n")}\n\n3. 待补条件\n${pending.map(item => `- ${item.claim}：${item.gap}`).join("\n") || "仍需独立复现"}\n\n4. 下一轮计划\n${pending.map(item => `- ${item.next}`).join("\n") || "继续复现并归档测量协议"}`;
 }
 
-async function requestQwenInsight() {
+async function requestQwenInsight({ onProgress = () => {}, onDelta = () => {} } = {}) {
   const focus = window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding : null;
   const scopedRuns = focus ? focus.evidence : runs;
   const imageIds = new Set(scopedRuns.map(run => run.uid));
   const response = await fetch("/api/insight", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Accept":"text/event-stream" },
     body: JSON.stringify({
       experimentId: activeExperimentId,
       project: { ...getProject(), baselineUid: currentExperiment()?.baselineUid || "" },
@@ -1344,14 +1344,40 @@ async function requestQwenInsight() {
       agentMode: activeAgentMode,
       agentLabel: agentModes[activeAgentMode]?.label,
       agentConfig: getAgentConfig(),
-      images: getAgentConfig().useImages ? imagesForAgent().filter(image => !focus || imageIds.has(image.runUid)) : [],
+      images: getAgentConfig().useImages && activeAgentMode !== "lineage" ? imagesForAgent().filter(image => !focus || imageIds.has(image.runUid)) : [],
     }),
   });
-  const data = await response.json();
   if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
     throw new Error(data.error || "模型调用失败");
   }
-  return data;
+  if (!response.body) throw new Error("浏览器不支持流式读取模型结果。");
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = "", result = null;
+  const consume = block => {
+    const lines = block.split("\n");
+    const type = lines.find(line => line.startsWith("event:"))?.slice(6).trim();
+    const data = lines.filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
+    if (!type || !data) return;
+    const value = JSON.parse(data);
+    if (type === "progress") onProgress(value.message);
+    else if (type === "delta") onDelta(value.text);
+    else if (type === "done") result = value;
+    else if (type === "error") throw new Error(value.error || "模型调用失败");
+  };
+  try {
+    while (true) {
+      const {value,done} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value,{stream:true});
+      buffer = buffer.replace(/\r\n/g,"\n");
+      let end;
+      while ((end = buffer.indexOf("\n\n")) !== -1) { consume(buffer.slice(0,end)); buffer = buffer.slice(end+2); }
+    }
+    if (buffer.trim()) consume(buffer);
+  } finally { reader.releaseLock(); }
+  if (!result) throw new Error("模型连接中断，请重试。");
+  return result;
 }
 
 async function runInsightWithFeedback() {
@@ -1363,12 +1389,24 @@ async function runInsightWithFeedback() {
   els.runInsight.setAttribute("aria-busy", "true");
   const baseStatus = agentModes[activeAgentMode]?.status || "正在运行 Agent...";
   const config = getAgentConfig();
-  const imageNote = config.useImages && imagesForAgent().length ? ` 已纳入 ${imagesForAgent().length} 张图像。` : "";
+  const imageNote = config.useImages && activeAgentMode !== "lineage" && imagesForAgent().length ? ` 已纳入 ${imagesForAgent().length} 张图像。` : "";
   els.insightStatus.textContent = `${baseStatus} ${config.depth} · ${config.format}。${imageNote}`;
   els.insightStatus.className = "status-note";
   try {
-    const result = await requestQwenInsight();
+    const isLineage = activeAgentMode === "lineage";
+    let partial = "", lastPaint = 0;
+    const result = await requestQwenInsight({
+      onProgress:message => { els.insightStatus.textContent = message; },
+      onDelta:chunk => {
+        if (isLineage) return;
+        partial += chunk;
+        if (!els.agentOutput.querySelector(".streaming-insight-text")) els.agentOutput.innerHTML = '<div class="result-block"><strong>正在生成</strong><div class="rich-result streaming-insight-text"></div></div>';
+        const now = performance.now();
+        if (now - lastPaint > 90) { els.agentOutput.querySelector(".streaming-insight-text").textContent = partial; lastPaint = now; }
+      },
+    });
     renderQwenInsight(result.text);
+    if (result.timing) els.insightStatus.textContent = `已生成 · ${isLineage ? `文献检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}模型首字 ${(result.timing.firstTokenMs / 1000).toFixed(1)} 秒 · 总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
     else if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "qwen" };

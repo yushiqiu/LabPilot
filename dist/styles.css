@@ -1405,6 +1405,9 @@ tbody tr:hover {
   color: #18202d;
   font-weight: 900;
 }
+.rich-result a, .analysis-history-answer a, .discovery-agent-output a { color:#8a6331; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
+.rich-result a:hover, .analysis-history-answer a:hover, .discovery-agent-output a:hover { color:#2e7777; }
+.streaming-insight-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 
 .rich-result code {
   padding: 1px 5px;
@@ -1593,6 +1596,8 @@ tbody tr:hover {
 .paper-lineage-detail { min-height: 215px; max-height: 290px; overflow: auto; padding: 0 6px 18px 0; border-bottom: 1px solid #e2d7c9; }
 .paper-lineage-detail-kicker { color: #9a6f3b; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
 .paper-lineage-detail h3 { margin: 10px 0; color: #17263a; font-family: "Noto Serif SC", "Songti SC", serif; font-size: 22px; line-height: 1.4; overflow-wrap: anywhere; }
+.paper-title-link { color: inherit; text-decoration: none; border-bottom: 1px solid #b6a078; }
+.paper-title-link:hover { color: #8a6331; }
 .paper-lineage-detail p { margin: 8px 0; color: #657285; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .paper-lineage-detail .paper-lineage-meta { color: #9a6f3b; }
 .paper-lineage-version { display: inline-block; margin: 4px 0 8px; color: #377f79; font-size: 12px; }
@@ -1607,6 +1612,10 @@ tbody tr:hover {
 .paper-lineage-list-head span { color: #8c785d; font-size: 11px; }
 .paper-lineage-list { min-height: 0; overflow: auto; display: grid; align-content: start; gap: 7px; padding-right: 4px; }
 .paper-lineage-list-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) 12px; gap: 10px; align-items: center; width: 100%; padding: 10px 11px; border: 1px solid #e5dbce; border-radius: 9px; background: #fffcf8; color: #27344a; text-align: left; cursor: pointer; transition: border-color .2s, background .2s, transform .2s; }
+.paper-lineage-list-row { display:flex; align-items:stretch; gap:6px; }
+.paper-lineage-list-row .paper-lineage-list-item { min-width:0; flex:1; }
+.paper-lineage-open { display:grid; place-items:center; flex:0 0 35px; border:1px solid #e5dbce; border-radius:9px; background:#fffcf8; color:#8a6331; text-decoration:none; }
+.paper-lineage-open:hover { border-color:#b59a6e; background:#f3eadd; }
 .paper-lineage-list-item:hover { transform: translateX(2px); border-color: #bea779; }
 .paper-lineage-list-item.active { border-color: #b59a6e; background: #f3eadd; }
 .paper-lineage-list-item span:nth-child(2) { min-width: 0; }
