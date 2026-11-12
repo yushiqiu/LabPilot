@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261112-lineage-full-frame" />
+    <link rel="stylesheet" href="./styles.css?v=20261112-literature-venues" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -450,6 +450,15 @@
                 <span>Idea 简介</span>
                 <textarea id="idea" rows="5">设计一种轻量级多模态融合模块，将遥感 RGB 图像特征与文本先验信息结合，在保持较低参数量的同时提升场景分类准确率。</textarea>
               </label>
+              <label>
+                <span>文献检索领域</span>
+                <select id="literatureField"><option value="vision">计算机视觉</option><option value="learning">机器学习</option><option value="remote">遥感</option><option value="nlp">自然语言处理</option><option value="custom">自定义</option></select>
+              </label>
+              <label>
+                <span>优先会议 / 期刊</span>
+                <input id="literatureVenues" placeholder="例如 CVPR, ICLR, TPAMI" aria-describedby="literatureVenuesHelp" />
+              </label>
+              <p id="literatureVenuesHelp" class="literature-help full">按优先顺序填写，逗号分隔；每个实验项目可单独设置。</p>
             </div>
           </section>
         </section>
@@ -653,6 +662,11 @@
               <details class="agent-settings" id="agentSettings">
                 <summary><span class="agent-settings-name">分析设置</span><span class="agent-settings-summary" id="agentSettingsSummary">标准分析 · 结构化卡片 · 实验补强</span><svg class="agent-settings-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></summary>
                 <div class="agent-settings-body">
+                  <div id="lineageSourceSettings" class="lineage-source-settings" hidden>
+                    <strong>文献来源</strong><span id="lineageProjectSources"></span>
+                    <label><span>本次优先来源（留空沿用项目设置）</span><input id="lineageVenueOverride" placeholder="例如 CVPR, ICLR" /></label>
+                    <label><span>检索范围</span><select id="lineageSourceScope"><option value="expand">优先所选来源，未命中时扩展</option><option value="only">只看所选来源</option></select></label>
+                  </div>
                   <div class="agent-config">
                     <label>
                       <span>分析深度</span>
@@ -885,7 +899,8 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261112-links"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261112-research-graph"></script>
+    <script src="./literature-preferences.js?v=20261112"></script>
+    <script src="./app.js?v=20261112-literature-venues"></script>
     <script src="./agent-orbit.js?v=20261109-orbit3"></script>
     <script src="./experiment-management.js?v=20261109-media"></script>
     <script src="./version-management.js?v=20261109-records"></script>
@@ -893,8 +908,8 @@
     <script src="./discovery-engine.js?v=20261022-metrics"></script>
     <script src="./verification-workflow.js?v=20261105"></script>
     <script src="./data-discovery.js?v=20261103-discovery"></script>
-    <script src="./paper-lineage-model.js?v=20261112-arxiv"></script>
-    <script src="./paper-lineage.js?v=20261112-research-graph"></script>
+    <script src="./paper-lineage-model.js?v=20261112-literature-venues"></script>
+    <script src="./paper-lineage.js?v=20261112-literature-venues"></script>
     <script src="./research-workspace.js?v=20261109-media"></script>
     <script src="./landing.js?v=20261102-page-snap"></script>
     <script src="./story-particles.js?v=20261102-chart-labels"></script>

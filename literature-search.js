@@ -1,5 +1,6 @@
 "use strict";
 const ARXIV_SOURCE_ID = "S4306400194";
+const LiteraturePreferences = require("./dist/literature-preferences");
 
 function searchQueries(project = {}) {
   const values = [project.title, project.idea].map(value => String(value || "").replace(/\s+/g, " ").trim());
@@ -62,19 +63,23 @@ function mapWork(work) {
   const type = String(work.type || "");
   const source = work.primary_location?.source || {};
   const venue = String(source.display_name || "").trim().slice(0,180);
+  const sourceId = String(source.id || "").match(/^https:\/\/openalex\.org\/(S\d+)$/)?.[1] || "";
   const venueType = String(source.type || "");
   const isConference = type === "conference-paper" || venueType === "conference";
   const arxivUrl = (work.locations || []).filter(location => location.source?.id === `https://openalex.org/${ARXIV_SOURCE_ID}`).map(arxivLink).find(Boolean) || "";
   const category = isConference ? "会议论文" : type === "preprint" ? "预印本" : venueType === "journal" ? "期刊论文" : "来源待核对";
-  return { id, title, url: doi || arxivUrl || work.id, doi, arxivUrl, year, type, venue, venueType, isConference, language:String(work.language || ""),
+  return { id, title, url: doi || arxivUrl || work.id, doi, arxivUrl, year, type, venue, sourceId, venueType, isConference, language:String(work.language || ""),
     meta: [category, venue, arxivUrl ? "含 arXiv 版本" : "", authors, year].filter(Boolean).join(" · "), abstract: abstractText(work.abstract_inverted_index) };
 }
 
-async function searchLiterature(project, fetchImpl = fetch, question = "") {
+async function searchLiterature(project, fetchImpl = fetch, question = "", override = {}) {
   const queries = searchQueries(project);
   if (!queries.length) throw new Error("请先填写论文标题或研究 Idea，再检索参考文献。");
   const preferConference = conferencePreferred(question);
   const preferArxiv = arxivPreferred(question);
+  const hasPreference = project.literatureVenues !== undefined || project.literatureField !== undefined || override.venues !== undefined;
+  const preference = hasPreference ? LiteraturePreferences.normalize(project, override) : null;
+  if (preference?.scope === "only" && !preference.venues.length) throw new Error("请先在实验项目或本次分析设置中填写优先会议 / 期刊。");
   const jobs = queries.map(query => ({ query, filter:"type:article|preprint|conference-paper", perPage:6 }));
   if (!preferConference && !preferArxiv) {
     const topic = englishTopicQuery(project) || queries.find(query => /[a-z]{4}/i.test(query)) || queries[0];
@@ -91,6 +96,10 @@ async function searchLiterature(project, fetchImpl = fetch, question = "") {
       { query:topic, filter:"primary_location.source.type:conference", perPage:10 },
       { query:topic, filter:"type:conference-paper", perPage:8 },
     );
+  }
+  if (preference?.venues.length) {
+    const ids = preference.venues.map(venue => LiteraturePreferences.sourceIds[venue]).filter(Boolean);
+    if (ids.length) jobs.unshift({ query:englishTopicQuery(project) || queries[0], filter:`primary_location.source.id:${[...new Set(ids)].join("|")}`, perPage:16, group:"preferred" });
   }
   const found = new Map();
   const results = await Promise.allSettled(jobs.map(async ({query,filter,perPage}) => {
@@ -111,7 +120,21 @@ async function searchLiterature(project, fetchImpl = fetch, question = "") {
     for (const work of result.value) { const paper = mapWork(work); if (paper && !found.has(paper.id)) found.set(paper.id, {...paper,searchGroup:jobs[index].group || "general"}); }
   }
   if (!found.size) throw new Error("未检索到相关论文。请完善英文标题或研究 Idea 后重试。");
-  const papers = [...found.values()];
+  const papers = [...found.values()].map(paper => {
+    const venueMatch = preference?.venues.find(venue => LiteraturePreferences.matches(venue,paper.venue,paper.sourceId)) || "";
+    return { ...paper, venueMatch, sourceTier:preference?.venues.length ? (venueMatch ? "preferred" : "expanded") : "" };
+  });
+  if (preference?.scope === "only") {
+    const selected = papers.filter(paper => paper.venueMatch).sort((a,b) => preference.venues.indexOf(a.venueMatch) - preference.venues.indexOf(b.venueMatch));
+    if (!selected.length && results.some((result,index) => jobs[index].group === "preferred" && result.status === "rejected")) throw new Error("指定会议或期刊的检索暂时失败，请稍后重试。");
+    if (!selected.length) throw new Error("当前主题未检索到所选会议或期刊的论文；可切换为‘未命中时扩展来源’后重试。");
+    return selected.slice(0,8);
+  }
+  if (preference?.venues.length) {
+    const preferred = papers.filter(paper => paper.venueMatch).sort((a,b) => preference.venues.indexOf(a.venueMatch) - preference.venues.indexOf(b.venueMatch)).slice(0,5);
+    const selected = new Set(preferred.map(paper => paper.id));
+    return [...preferred,...papers.filter(paper => !selected.has(paper.id)).slice(0,8-preferred.length)];
+  }
   if (preferConference && preferArxiv) {
     const conference = papers.filter(paper => paper.isConference).slice(0,4);
     const arxiv = papers.filter(paper => paper.arxivUrl && !conference.some(item => item.id === paper.id)).slice(0,3);

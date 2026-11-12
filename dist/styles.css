@@ -1662,6 +1662,12 @@ tbody tr:hover {
 @media (max-width: 950px) { .paper-lineage-layout { grid-template-columns: 1fr; grid-template-rows: 430px auto; height: auto; } .paper-lineage-stage { border-right:0; border-bottom:1px solid #e3d9ca; } .paper-lineage-sidebar { max-height:640px; } .paper-lineage-list { max-height:350px; } }
 @media (max-width: 600px) { .paper-lineage-heading { align-items: flex-start; flex-direction: column; } .paper-lineage-layout { grid-template-rows: 360px auto; } .paper-lineage-sidebar { padding: 17px; } }
 .paper-lineage-panel > .help-text:empty { display: none; }
+.literature-help { margin: -6px 0 4px; color: var(--muted); font-size: 12px; }
+.lineage-source-settings:not([hidden]) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 16px; padding: 16px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 12px; background: #f8f5ee; }
+.lineage-source-settings > strong { color: var(--ink); font-size: 14px; }
+.lineage-source-settings > span { justify-self: end; color: var(--muted); font-size: 12px; text-align: right; overflow-wrap: anywhere; }
+.lineage-source-settings label { display: grid; gap: 7px; min-width: 0; color: #53637a; font-size: 12px; font-weight: 700; }
+@media (max-width: 600px) { .lineage-source-settings:not([hidden]) { grid-template-columns: 1fr; } .lineage-source-settings > span { justify-self: start; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .paper-lineage-list-item { transition: none; } }
 .discovery-explanation { margin-top: 20px; font-size: 13px; line-height: 1.8; }
 .discovery-review-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }

@@ -1,6 +1,41 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { searchQueries, conferencePreferred, arxivPreferred, englishTopicQuery, abstractText, mapWork, searchLiterature } = require("../literature-search");
+const LiteraturePreferences = require("../dist/literature-preferences");
+
+test("project venue preferences prioritize verified sources and keep a labeled fallback", async () => {
+  const calls = [];
+  const fakeFetch = async url => {
+    calls.push(url.searchParams.get("filter"));
+    const preferred = url.searchParams.get("filter")?.startsWith("primary_location.source.id:");
+    return { ok:true, json:async () => ({ results:preferred ? [{ id:"https://openalex.org/W10",display_name:"Vision fusion",type:"conference-paper",primary_location:{source:{id:"https://openalex.org/S4210176548",display_name:"IEEE Computer Society Conference on Computer Vision and Pattern Recognition/Proceedings",type:"conference"}} }] : [{ id:"https://openalex.org/W20",display_name:"Fusion baseline",type:"article",primary_location:{source:{display_name:"Unselected Journal",type:"journal"}} }] }) };
+  };
+  const project = { title:"Remote sensing fusion",literatureField:"vision",literatureVenues:["CVPR","ICLR"] };
+  const papers = await searchLiterature(project,fakeFetch);
+  assert.match(calls[0],/S4210176548\|S4306419637/);
+  assert.deepEqual(papers.map(paper => paper.id),["W10","W20"]);
+  assert.equal(papers[0].venueMatch,"CVPR");
+  assert.equal(papers[0].sourceTier,"preferred");
+  assert.equal(papers[1].sourceTier,"expanded");
+  const only = await searchLiterature(project,fakeFetch,"",{scope:"only"});
+  assert.deepEqual(only.map(paper => paper.id),["W10"]);
+  assert.deepEqual(LiteraturePreferences.normalize(project,{venues:[]}).venues,["CVPR","ICLR"]);
+  assert.deepEqual(LiteraturePreferences.parseVenues("cvpr, Iclr, CVPR"),["CVPR","ICLR"]);
+  assert.equal(LiteraturePreferences.matches("ICLR","International Cybersecurity Law Review"),false);
+});
+
+test("strict venue selection reports an empty matching set instead of inventing a publication", async () => {
+  const fakeFetch = async () => ({ok:true,json:async () => ({results:[{id:"https://openalex.org/W20",display_name:"Paper",type:"article",primary_location:{source:{display_name:"Other Journal"}}}]})});
+  await assert.rejects(searchLiterature({title:"Remote sensing fusion",literatureVenues:["ICLR"]},fakeFetch,"",{scope:"only"}),/未检索到所选会议或期刊/);
+});
+
+test("strict venue search distinguishes an unavailable preferred source from no matching papers", async () => {
+  const fakeFetch = async url => {
+    if (url.searchParams.get("filter")?.startsWith("primary_location.source.id:")) throw new Error("rate limited");
+    return {ok:true,json:async () => ({results:[{id:"https://openalex.org/W20",display_name:"Other Paper"}]})};
+  };
+  await assert.rejects(searchLiterature({title:"Remote sensing fusion",literatureVenues:["ICLR"]},fakeFetch,"",{scope:"only"}),/检索暂时失败/);
+});
 
 test("OpenAlex work mapping keeps verifiable IDs, DOI and abstract", () => {
   const paper = mapWork({ id: "https://openalex.org/W123", display_name: "A Study", doi: "https://doi.org/10.1234/study", publication_year: 2024, abstract_inverted_index: { Fusion: [0], improves: [1], accuracy: [2] } });

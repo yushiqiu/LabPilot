@@ -298,6 +298,8 @@ function getProject() {
     metrics: document.getElementById("metrics").value.trim(),
     owner: document.getElementById("owner").value.trim(),
     idea: document.getElementById("idea").value.trim(),
+    literatureField: document.getElementById("literatureField").value,
+    literatureVenues: LiteraturePreferences.parseVenues(document.getElementById("literatureVenues").value),
     question: document.getElementById("agentQuestion").value.trim(),
     agentMode: activeAgentMode,
     agentLabel: agentModes[activeAgentMode]?.label || "实验分析 Agent",
@@ -314,8 +316,25 @@ function setProject(project) {
   document.getElementById("metrics").value = project.metrics;
   document.getElementById("owner").value = project.owner;
   document.getElementById("idea").value = project.idea;
+  const preference = LiteraturePreferences.normalize(project);
+  document.getElementById("literatureField").value = preference.field;
+  document.getElementById("literatureVenues").value = preference.venues.join(", ");
+  document.getElementById("lineageVenueOverride").value = "";
+  document.getElementById("lineageSourceScope").value = "expand";
+  updateLineageSourceSettings();
   updateProjectTitle();
 }
+
+function updateLineageSourceSettings() {
+  const field = document.getElementById("literatureField").value;
+  const venues = LiteraturePreferences.parseVenues(document.getElementById("literatureVenues").value);
+  document.getElementById("lineageProjectSources").textContent = `${LiteraturePreferences.presets[field]?.label || "自定义"} · ${venues.join("、") || "未设置来源"}`;
+}
+document.getElementById("literatureField").addEventListener("change", event => {
+  document.getElementById("literatureVenues").value = LiteraturePreferences.presets[event.target.value].venues.join(", ");
+  updateLineageSourceSettings();
+});
+document.getElementById("literatureVenues").addEventListener("input", updateLineageSourceSettings);
 
 function getInitials(name) {
   const trimmed = (name || "Researcher").trim();
@@ -1021,6 +1040,7 @@ els.claimMatrix.addEventListener("click", event => {
 function setAgentMode(mode, options = {}) {
   if (mode !== activeAgentMode) { activeAnalysisId = ""; renderInsightConversation(); }
   activeAgentMode = agentModes[mode] ? mode : "review";
+  document.getElementById("lineageSourceSettings").hidden = activeAgentMode !== "lineage";
   if (activeAgentMode !== "lineage" && typeof clearInsightLineage === "function") clearInsightLineage();
   els.agentModes.forEach((item) => item.classList.toggle("active", item.dataset.agentMode === activeAgentMode));
   if (options.fromOrbit) window.updateAgentOrbitSelection?.(activeAgentMode);
@@ -1334,6 +1354,10 @@ async function requestQwenInsight({ onProgress = () => {}, onDelta = () => {}, q
       question: questionOverride ?? document.getElementById("agentQuestion").value.trim(),
       parentAnalysisId,
       agentMode: activeAgentMode,
+      literaturePreference: activeAgentMode === "lineage" ? {
+        venues: LiteraturePreferences.parseVenues(document.getElementById("lineageVenueOverride").value),
+        scope: document.getElementById("lineageSourceScope").value,
+      } : undefined,
       agentLabel: agentModes[activeAgentMode]?.label,
       agentConfig: getAgentConfig(),
       images: getAgentConfig().useImages && activeAgentMode !== "lineage" ? imagesForAgent().filter(image => !focus || imageIds.has(image.runUid)) : [],
@@ -1402,8 +1426,7 @@ async function runInsightWithFeedback({ questionOverride, parentAnalysisId = "" 
     renderQwenInsight(result.text,{followupQuestion:parentAnalysisId ? questionOverride : ""});
     document.getElementById("insightResultScroll").scrollTop = 0;
     if (result.timing) {
-      const groups = (result.retrieval?.internationalCount || 0) + (result.retrieval?.domesticCount || 0);
-      const sources = groups ? `国际候选 ${result.retrieval.internationalCount}、国内/中文候选 ${result.retrieval.domesticCount} 篇` : `会议候选 ${result.retrieval?.conferenceCount || 0}、含 arXiv 版本 ${result.retrieval?.arxivCount || 0} 篇`;
+      const sources = `优先来源 ${result.retrieval?.preferredCount || 0}、会议 ${result.retrieval?.conferenceCount || 0}、含 arXiv 版本 ${result.retrieval?.arxivCount || 0} 篇`;
       els.insightStatus.textContent = `已生成 · ${isLineage ? `${sources} · 检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
     }
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
@@ -1455,7 +1478,7 @@ function renderInsightConversation() {
   turns.innerHTML = chain.map((item,index) => `<details><summary>${index + 1}. ${escapeHtml(item.question || "初始分析")}</summary><div class="analysis-history-answer">${DiscoveryMarkdown.render(item.answer)}</div></details>`).join("");
   if (globalThis.crypto?.subtle) {
     const project = { ...getProject(), baselineUid: currentExperiment()?.baselineUid || "" };
-    const context = { title:project.title,idea:project.idea,experimentName:project.experimentName,dataset:project.dataset,metrics:project.metrics,type:project.type,baselineUid:project.baselineUid,metricDefinitions:project.metricDefinitions,findingId:window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding.id : "" };
+    const context = { title:project.title,idea:project.idea,experimentName:project.experimentName,dataset:project.dataset,metrics:project.metrics,type:project.type,baselineUid:project.baselineUid,metricDefinitions:project.metricDefinitions,literatureField:project.literatureField,literatureVenues:project.literatureVenues,findingId:window.insightFindingFocus?.experimentId === activeExperimentId ? window.insightFindingFocus.finding.id : "" };
     const hash = value => crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(value))).then(bytes => Array.from(new Uint8Array(bytes),byte => byte.toString(16).padStart(2,"0")).join(""));
     Promise.all([hash(runs),hash(context)]).then(([recordDigest,contextDigest]) => {
       if (activeAnalysisId !== active.id || activeAnalysisExperimentId !== activeExperimentId) return;
