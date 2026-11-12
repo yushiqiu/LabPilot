@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261112-insight-followup" />
+    <link rel="stylesheet" href="./styles.css?v=20261112-insight-scroll" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -705,15 +705,18 @@
               <div class="panel-heading">
                 <div>
                   <h2>分析结果</h2>
-                  <p>面向研究复盘和报告撰写的结构化输出。</p>
+                  <p>在这里阅读结果，继续追问。</p>
                 </div>
+                <button id="openInsightReader" type="button" class="secondary-button" disabled>展开阅读</button>
               </div>
+              <div id="insightResultScroll" class="insight-result-scroll">
               <div id="insightStatus" class="status-note">点击“生成洞察”后，结果会显示在这里。</div>
               <div id="insightConversationBar" class="insight-conversation-bar" hidden><span id="insightConversationLabel">当前分析会话</span><button id="newInsightTopic" type="button" class="text-button">开始新话题</button></div>
               <div id="insightConversationTurns" class="insight-conversation-turns" hidden></div>
               <div id="agentOutput" class="agent-output"></div>
-              <div id="insightFollowup" class="insight-followup" hidden><label for="insightFollowupQuestion">继续追问</label><textarea id="insightFollowupQuestion" rows="2" placeholder="例如：刚才提到的证据缺口，最少需要补哪几组实验？"></textarea><button id="sendInsightFollowup" type="button" class="primary-button">发送追问</button></div>
               <details class="analysis-history-panel"><summary>历史分析 <span id="analysisHistoryCount">0</span></summary><div id="analysisHistoryList"></div><div id="analysisHistoryDetail" hidden></div></details>
+              </div>
+              <div id="insightFollowup" class="insight-followup" hidden><label for="insightFollowupQuestion">继续追问</label><textarea id="insightFollowupQuestion" rows="2" placeholder="例如：刚才提到的证据缺口，最少需要补哪几组实验？"></textarea><button id="sendInsightFollowup" type="button" class="primary-button">发送追问</button></div>
             </section>
             <section class="panel paper-lineage-panel hidden" id="insightLineagePanel" aria-labelledby="paperLineageTitle">
               <div class="panel-heading paper-lineage-heading">
@@ -735,6 +738,7 @@
               <p id="paperLineageStatus" class="help-text" role="status"></p>
             </section>
           </div>
+          <dialog id="insightReader" class="insight-reader" aria-labelledby="insightReaderTitle"><div class="insight-reader-head"><div><p class="eyebrow">RESEARCH NOTES</p><h2 id="insightReaderTitle">分析详情</h2></div><button id="closeInsightReader" type="button" class="secondary-button">关闭</button></div><div id="insightReaderBody" class="insight-reader-body"></div></dialog>
         </section>
 
         <section id="evidence" class="view">
@@ -902,7 +906,7 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261112-links"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261112-insight-followup"></script>
+    <script src="./app.js?v=20261112-insight-scroll"></script>
     <script src="./agent-orbit.js?v=20261109-orbit3"></script>
     <script src="./experiment-management.js?v=20261109-media"></script>
     <script src="./version-management.js?v=20261109-records"></script>

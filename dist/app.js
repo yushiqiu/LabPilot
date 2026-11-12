@@ -945,6 +945,7 @@ function drawLineChart() {
 
 function renderInsight() {
   lastAgentResult = null;
+  document.getElementById("openInsightReader").disabled = false;
   if (typeof clearInsightLineage === "function") clearInsightLineage();
   const project = getProject();
   const review = ResearchReview.review(experiments.find(item => item.id === activeExperimentId), runs, imagesForActiveExperiment());
@@ -1277,6 +1278,7 @@ function renderRichText(text) {
 }
 
 function renderQwenInsight(text, { followupQuestion = "" } = {}) {
+  document.getElementById("openInsightReader").disabled = false;
   if (followupQuestion) {
     els.insightStatus.textContent = "追问已回答。";
     els.insightStatus.className = "status-note success";
@@ -1418,6 +1420,7 @@ async function runInsightWithFeedback({ questionOverride, parentAnalysisId = "" 
       },
     });
     renderQwenInsight(result.text,{followupQuestion:parentAnalysisId ? questionOverride : ""});
+    document.getElementById("insightResultScroll").scrollTop = 0;
     if (result.timing) els.insightStatus.textContent = `已生成 · ${isLineage ? `候选会议 ${result.retrieval?.conferenceCount || 0}、arXiv ${result.retrieval?.arxivCount || 0} 篇；引用会议 ${result.lineage?.papers?.filter(paper => paper.isConference).length || 0}、arXiv ${result.lineage?.papers?.filter(paper => paper.arxivUrl).length || 0} 篇 · 文献检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}模型首字 ${(result.timing.firstTokenMs / 1000).toFixed(1)} 秒 · 总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
     else if (typeof clearInsightLineage === "function") clearInsightLineage();
@@ -1496,6 +1499,7 @@ document.getElementById("analysisHistoryList").addEventListener("click", async e
   activeAnalysisExperimentId = activeExperimentId;
   renderInsightConversation();
   renderQwenInsight(item.answer,{followupQuestion:item.parentId ? item.question : ""});
+  document.getElementById("insightResultScroll").scrollTop = 0;
   if (item.lineage && typeof setInsightLineage === "function") { setAgentMode("lineage"); setInsightLineage(item.lineage); }
   else if (typeof clearInsightLineage === "function") clearInsightLineage();
   const detail = document.getElementById("analysisHistoryDetail"); detail.hidden = false;
@@ -1531,6 +1535,29 @@ document.getElementById("insightFollowupQuestion").addEventListener("keydown", e
     document.getElementById("sendInsightFollowup").click();
   }
 });
+const insightFormPanel = document.querySelector("#insight .agent-layout > .panel:first-child");
+const insightResultPanel = document.querySelector("#insight .agent-result");
+if (globalThis.ResizeObserver && insightFormPanel && insightResultPanel) {
+  new ResizeObserver(() => {
+    const height = Math.round(insightFormPanel.getBoundingClientRect().height);
+    if (height > 200) insightResultPanel.style.setProperty("--insight-form-height",`${height}px`);
+  }).observe(insightFormPanel);
+}
+document.getElementById("openInsightReader").addEventListener("click", () => {
+  const dialog = document.getElementById("insightReader"), body = document.getElementById("insightReaderBody");
+  body.replaceChildren();
+  const turns = document.getElementById("insightConversationTurns");
+  if (!turns.hidden && turns.childElementCount) {
+    const history = document.createElement("div");
+    history.className = "insight-conversation-turns";
+    history.append(...Array.from(turns.children,child => child.cloneNode(true)));
+    body.append(history);
+  }
+  body.append(...Array.from(els.agentOutput.children,child => child.cloneNode(true)));
+  document.getElementById("insightReaderTitle").textContent = agentModes[activeAgentMode]?.label || "分析详情";
+  dialog.showModal();
+});
+document.getElementById("closeInsightReader").addEventListener("click", () => document.getElementById("insightReader").close());
 
 function formatReportRun(run) {
   if (!run) return "暂无";

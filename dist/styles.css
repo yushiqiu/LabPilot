@@ -1166,7 +1166,25 @@ tbody tr:hover {
   display: grid;
   grid-template-columns: 0.95fr 1.05fr;
   gap: 16px;
+  align-items: start;
 }
+#insight .agent-result { display:flex; flex-direction:column; height:var(--insight-form-height,720px); min-height:0; overflow:hidden; }
+#insight .agent-result > .panel-heading { flex:0 0 auto; align-items:center; }
+#insight .insight-result-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-gutter:stable; padding-right:6px; }
+#insight .insight-result-scroll::-webkit-scrollbar,.insight-reader-body::-webkit-scrollbar { width:7px; }
+#insight .insight-result-scroll::-webkit-scrollbar-thumb,.insight-reader-body::-webkit-scrollbar-thumb { background:#cfbfa9; border-radius:99px; }
+#insight .agent-result > .insight-followup { flex:0 0 auto; margin-top:12px; padding-top:12px; background:#fffdf8; }
+#insight .agent-result > .insight-followup textarea { min-height:62px; }
+.insight-reader { width:min(920px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 48px); margin:auto; padding:0; border:1px solid #e2d6c6; border-radius:16px; background:#fffdf9; color:#253347; box-shadow:0 24px 80px rgba(20,30,42,.25); }
+.insight-reader::backdrop { background:rgba(19,28,41,.5); backdrop-filter:blur(3px); }
+.insight-reader[open] { display:flex; flex-direction:column; }
+.insight-reader-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 25px; border-bottom:1px solid #e8ddd0; }
+.insight-reader-head h2 { margin:3px 0 0; font-family:"Noto Serif SC",serif; font-size:23px; }
+.insight-reader-head .eyebrow { margin:0; }
+.insight-reader-body { overflow:auto; padding:20px 25px 28px; line-height:1.8; }
+.insight-reader-body .insight-conversation-turns { margin-bottom:22px; }
+@media (max-width:980px) { #insight .agent-result { height:auto; } #insight .agent-result > .panel-heading { flex-direction:row; align-items:center; } #insight .insight-result-scroll { max-height:min(65dvh,680px); } }
+@media (max-width:600px) { .insight-reader-head,.insight-reader-body { padding-left:16px; padding-right:16px; } }
 
 .question-box {
   display: block;
