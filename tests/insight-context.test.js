@@ -42,3 +42,16 @@ test("lineage prompt prioritizes verified conference metadata when requested", (
   assert.match(prompt,/"venue":"IGARSS"/);
   assert.match(prompt,/不得把期刊、预印本或普通书目误称为国际会议/);
 });
+
+test("follow-up prompt answers the latest question instead of repeating the initial four-part report", () => {
+  const prompt = buildPrompt({agentMode:"review",parentAnalysisId:"previous",question:"讲讲实验A",project:{experimentName:"Demo"},runs:[{id:"r1",experiment:"实验A",accuracy:91}],memory:[{question:"先总结实验",answer:"实验A的结果需要复核"}]});
+  assert.match(prompt,/本轮问题："讲讲实验A"/);
+  assert.match(prompt,/实验A的结果需要复核/);
+  assert.match(prompt,/"id":"r1"/);
+  assert.match(prompt,/不要重复之前的四段复盘/);
+  assert.doesNotMatch(prompt,/输出四段：1\. 结论摘要/);
+  const lineage = buildPrompt({agentMode:"lineage",parentAnalysisId:"previous",question:"这篇论文有什么局限",retrievedPapers:[{id:"W1",title:"Known Paper",url:"https://openalex.org/W1"}],memory:[{question:"找论文",answer:"参考 W1"}]});
+  assert.match(lineage,/本轮问题："这篇论文有什么局限"/);
+  assert.match(lineage,/Known Paper/);
+  assert.doesNotMatch(lineage,/只返回严格 JSON/);
+});

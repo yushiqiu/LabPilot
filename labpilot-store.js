@@ -97,11 +97,11 @@ function createStore(filename = path.join(__dirname, "data", "labpilot.sqlite"))
     let cursor = String(parentId);
     while (cursor && rows.length < 30 && !seen.has(cursor)) {
       seen.add(cursor);
-      const row = db.prepare("SELECT id,experiment_id,mode,scope,record_digest,context_digest,question,answer,parent_id,source FROM analyses WHERE id=? AND user_id=?").get(cursor,userId);
+      const row = db.prepare("SELECT id,experiment_id,mode,scope,record_digest,context_digest,question,answer,lineage_json,parent_id,source FROM analyses WHERE id=? AND user_id=?").get(cursor,userId);
       if (!row || row.experiment_id !== experimentId || row.mode !== mode || row.scope !== scope || row.source !== "qwen") throw Object.assign(new Error("这条分析不属于当前实验或研究视角，请开始新话题。"), {status:400});
       if (row.record_digest !== recordDigest) throw Object.assign(new Error("实验记录已变化，请开始新话题并重新核验结论。"), {status:409});
       if (row.context_digest && row.context_digest !== contextDigest) throw Object.assign(new Error("实验资料或线索范围已变化，请开始新话题并重新分析。"), {status:409});
-      rows.push({id:row.id,question:row.question.slice(0,600),answer:row.answer.slice(0,2600)});
+      rows.push({id:row.id,question:row.question.slice(0,600),answer:row.answer.slice(0,2600),lineage:row.lineage_json ? JSON.parse(row.lineage_json) : null});
       cursor = row.parent_id;
     }
     const selected = rows.length > 4 ? [...rows.slice(0,3),rows.at(-1)] : rows;

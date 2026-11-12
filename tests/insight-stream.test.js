@@ -90,6 +90,8 @@ test("follow-up remembers prior answers only for the same account, experiment an
     assert.match(prompts[1],/初始问题/);
     assert.match(prompts[1],/回答/);
     assert.match(prompts[1],/那下一步呢/);
+    assert.match(prompts[1],/不要重复之前的四段复盘/);
+    assert.doesNotMatch(prompts[1],/输出四段：1\. 结论摘要/);
     const stale = await request(cookie,{question:"沿用旧结论",parentAnalysisId:firstId,runs:[{id:"r1",accuracy:92}]});
     assert.equal(stale.status,409);
     assert.match((await stale.json()).error,/记录已变化/);

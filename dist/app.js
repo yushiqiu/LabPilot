@@ -1276,7 +1276,13 @@ function renderRichText(text) {
   return lines.map((line) => `<p>${formatInline(line)}</p>`).join("");
 }
 
-function renderQwenInsight(text) {
+function renderQwenInsight(text, { followupQuestion = "" } = {}) {
+  if (followupQuestion) {
+    els.insightStatus.textContent = "追问已回答。";
+    els.insightStatus.className = "status-note success";
+    els.agentOutput.innerHTML = `<div class="insight-current-question">${escapeHtml(followupQuestion)}</div><div class="result-block insight-followup-answer"><div class="rich-result">${DiscoveryMarkdown.render(text)}</div></div>`;
+    return;
+  }
   const sections = text
     .split(/\n(?=\s*(?:\d+[.、]|#+)\s*)/)
     .map((section) => section.trim())
@@ -1398,7 +1404,7 @@ async function runInsightWithFeedback({ questionOverride, parentAnalysisId = "" 
   els.insightStatus.textContent = `${baseStatus} ${config.depth} · ${config.format}。${imageNote}`;
   els.insightStatus.className = "status-note";
   try {
-    const isLineage = activeAgentMode === "lineage";
+    const isLineage = activeAgentMode === "lineage" && !parentAnalysisId;
     let partial = "", lastPaint = 0;
     const result = await requestQwenInsight({
       questionOverride, parentAnalysisId,
@@ -1411,7 +1417,7 @@ async function runInsightWithFeedback({ questionOverride, parentAnalysisId = "" 
         if (now - lastPaint > 90) { els.agentOutput.querySelector(".streaming-insight-text").textContent = partial; lastPaint = now; }
       },
     });
-    renderQwenInsight(result.text);
+    renderQwenInsight(result.text,{followupQuestion:parentAnalysisId ? questionOverride : ""});
     if (result.timing) els.insightStatus.textContent = `已生成 · ${isLineage ? `候选会议 ${result.retrieval?.conferenceCount || 0}、arXiv ${result.retrieval?.arxivCount || 0} 篇；引用会议 ${result.lineage?.papers?.filter(paper => paper.isConference).length || 0}、arXiv ${result.lineage?.papers?.filter(paper => paper.arxivUrl).length || 0} 篇 · 文献检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}模型首字 ${(result.timing.firstTokenMs / 1000).toFixed(1)} 秒 · 总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
     else if (typeof clearInsightLineage === "function") clearInsightLineage();
@@ -1444,6 +1450,7 @@ let analysisHistory = [];
 function renderInsightConversation() {
   const active = activeAnalysisExperimentId === activeExperimentId ? analysisHistory.find(item => item.id === activeAnalysisId) : null;
   const bar = document.getElementById("insightConversationBar"), turns = document.getElementById("insightConversationTurns"), followup = document.getElementById("insightFollowup");
+  if (!els.runInsight.disabled) els.runInsight.textContent = active ? "重新分析" : "开始分析";
   bar.hidden = turns.hidden = followup.hidden = !active;
   if (!active) { turns.innerHTML = ""; return; }
   const chain = [], seen = new Set();
@@ -1488,7 +1495,7 @@ document.getElementById("analysisHistoryList").addEventListener("click", async e
   activeAnalysisId = item.id;
   activeAnalysisExperimentId = activeExperimentId;
   renderInsightConversation();
-  renderQwenInsight(item.answer);
+  renderQwenInsight(item.answer,{followupQuestion:item.parentId ? item.question : ""});
   if (item.lineage && typeof setInsightLineage === "function") { setAgentMode("lineage"); setInsightLineage(item.lineage); }
   else if (typeof clearInsightLineage === "function") clearInsightLineage();
   const detail = document.getElementById("analysisHistoryDetail"); detail.hidden = false;

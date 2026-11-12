@@ -2123,6 +2123,8 @@ button[aria-busy="true"]::before {
 .insight-conversation-turns details { border:1px solid #e5dacb; border-radius:9px; background:#fffdfa; overflow:hidden; }
 .insight-conversation-turns summary { cursor:pointer; padding:11px 13px; color:#344156; font-size:13px; font-weight:600; }
 .insight-conversation-turns .analysis-history-answer { max-height:260px; overflow:auto; margin:0; padding:12px 14px; }
+.insight-current-question { margin:12px 0; padding:12px 15px; border-radius:11px 11px 3px 11px; background:#eae3d6; color:#253347; font-weight:600; line-height:1.6; overflow-wrap:anywhere; }
+.insight-followup-answer { margin-top:10px; }
 .insight-followup { display:grid; gap:9px; margin-top:18px; padding-top:17px; border-top:1px solid #e5dacb; }
 .insight-followup label { color:#344156; font-size:14px; font-weight:700; }
 .insight-followup textarea { width:100%; min-height:76px; padding:12px 14px; border:1px solid #ded3c3; border-radius:9px; background:#fffefa; color:#233044; resize:vertical; font:inherit; }
