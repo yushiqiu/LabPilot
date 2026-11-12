@@ -48,7 +48,7 @@ function renderPaperLineage() {
   if (!graph.nodes.some(node => node.id === lineageState.selected)) lineageState.selected = graph.nodes.find(node => node.type === "point")?.id || graph.nodes[0]?.id || "";
   lineageElement("paperLineageEmpty").textContent = lineageState.result ? "本次没有可核对的创新点关系。" : "运行“创新溯源”后，研究脉络会在这里展开。";
   lineageElement("paperLineageEmpty").hidden = graph.nodes.length > 0;
-  lineageElement("paperLineageCount").textContent = `${project.referencePapers.length} 篇论文 · ${project.innovationPoints.length} 个创新建议 · ${project.techniques.length} 项技术`;
+  lineageElement("paperLineageCount").textContent = `${project.referencePapers.length} 篇引用论文（会议 ${project.referencePapers.filter(paper => paper.isConference).length}）· ${project.innovationPoints.length} 个创新建议 · ${project.techniques.length} 项技术`;
   if (graph.nodes.length > 80) lineageMessage("图谱显示前 80 个节点；右侧索引保留全部内容。");
   renderPaperLineageDetail();
   renderPaperLineageList();
@@ -84,7 +84,7 @@ function renderPaperLineageList() {
     ...project.techniques.map(technique => ({ ...technique, nodeId: `technique:${technique.id}`, type: "技术", count: project.innovationPoints.filter(point => (point.techniqueIds || []).includes(technique.id)).length + " 个创新建议" })),
   ].map(item => {
     const url = item.type === "论文" ? PaperLineageModel.paperUrl(item.url) : "";
-    const button = `<button type="button" class="paper-lineage-list-item ${item.nodeId === lineageState.selected ? "active" : ""}" data-lineage-select="${escapeHtml(item.nodeId)}"><span class="paper-lineage-list-dot ${item.type === "创新点" ? "point" : item.type === "技术" ? "technique" : ""}"></span><span><small>${item.type} · ${item.count}</small><strong>${escapeHtml(item.title || item.name)}</strong></span><span aria-hidden="true">${url ? "" : "↗"}</span></button>`;
+    const button = `<button type="button" class="paper-lineage-list-item ${item.nodeId === lineageState.selected ? "active" : ""}" data-lineage-select="${escapeHtml(item.nodeId)}"><span class="paper-lineage-list-dot ${item.type === "创新点" ? "point" : item.type === "技术" ? "technique" : ""}"></span><span><small>${item.type === "论文" && item.isConference ? "会议论文" : item.type} · ${item.count}</small><strong>${escapeHtml(item.title || item.name)}</strong></span><span aria-hidden="true">${url ? "" : "↗"}</span></button>`;
     return url ? `<div class="paper-lineage-list-row">${button}<a class="paper-lineage-open" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="打开论文：${escapeHtml(item.title)}">↗</a></div>` : button;
   }).join("") || '<p class="help-text">本次输出尚无可展示的关系。</p>';
 }

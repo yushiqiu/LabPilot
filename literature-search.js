@@ -5,6 +5,26 @@ function searchQueries(project = {}) {
   return [...new Set(values.filter(value => value.length >= 5).map(value => value.slice(0, 180)))].slice(0, 2);
 }
 
+function conferencePreferred(question = "") {
+  return /国际会议|会议论文|会议|conference|proceedings|\b(?:CVPR|ICCV|ECCV|NeurIPS|ICLR|ICML|AAAI|ACL|EMNLP|IGARSS)\b/i.test(question);
+}
+
+function englishTopicQuery(project = {}) {
+  const text = `${project.title || ""} ${project.idea || ""}`;
+  const terms = [
+    [/遥感|remote sensing/i,"remote sensing"],
+    [/场景分类|scene classification/i,"scene classification"],
+    [/多模态|multimodal/i,"multimodal"],
+    [/视觉.{0,4}(?:语言|文本)|图文|vision[-\s]language/i,"vision language"],
+    [/融合|fusion/i,"fusion"],
+    [/目标检测|object detection/i,"object detection"],
+    [/语义分割|semantic segmentation/i,"semantic segmentation"],
+    [/语音识别|speech recognition/i,"speech recognition"],
+    [/动作识别|action recognition/i,"action recognition"],
+  ].filter(([pattern]) => pattern.test(text)).map(([,term]) => term);
+  return terms.length >= 2 ? terms.slice(0,5).join(" ") : "";
+}
+
 function abstractText(index) {
   if (!index || typeof index !== "object") return "";
   const words = [];
@@ -22,18 +42,34 @@ function mapWork(work) {
   const doi = /^https:\/\/doi\.org\/10\.\d{4,9}\//i.test(work.doi || "") ? work.doi : "";
   const year = Number.isInteger(work.publication_year) ? work.publication_year : null;
   const authors = (work.authorships || []).slice(0, 3).map(item => item.author?.display_name).filter(Boolean).join("、");
-  return { id, title, url: doi || work.id, doi, year, meta: [authors, year].filter(Boolean).join(" · "), abstract: abstractText(work.abstract_inverted_index) };
+  const type = String(work.type || "");
+  const source = work.primary_location?.source || {};
+  const venue = String(source.display_name || "").trim().slice(0,180);
+  const venueType = String(source.type || "");
+  const isConference = type === "conference-paper" || venueType === "conference";
+  const category = isConference ? "会议论文" : type === "preprint" ? "预印本" : venueType === "journal" ? "期刊论文" : "来源待核对";
+  return { id, title, url: doi || work.id, doi, year, type, venue, venueType, isConference,
+    meta: [category, venue, authors, year].filter(Boolean).join(" · "), abstract: abstractText(work.abstract_inverted_index) };
 }
 
-async function searchLiterature(project, fetchImpl = fetch) {
+async function searchLiterature(project, fetchImpl = fetch, question = "") {
   const queries = searchQueries(project);
   if (!queries.length) throw new Error("请先填写论文标题或研究 Idea，再检索参考文献。");
+  const preferConference = conferencePreferred(question);
+  const jobs = queries.map(query => ({ query, filter:"type:article|preprint|conference-paper", perPage:6 }));
+  if (preferConference) {
+    const topic = englishTopicQuery(project) || queries[0];
+    jobs.unshift(
+      { query:topic, filter:"primary_location.source.type:conference", perPage:10 },
+      { query:topic, filter:"type:conference-paper", perPage:8 },
+    );
+  }
   const found = new Map();
-  const results = await Promise.allSettled(queries.map(async query => {
+  const results = await Promise.allSettled(jobs.map(async ({query,filter,perPage}) => {
     const url = new URL("https://api.openalex.org/works");
     url.searchParams.set("search", query);
-    url.searchParams.set("per_page", "6");
-    url.searchParams.set("filter", "type:article|preprint");
+    url.searchParams.set("per_page", String(perPage));
+    url.searchParams.set("filter", filter);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
@@ -47,7 +83,10 @@ async function searchLiterature(project, fetchImpl = fetch) {
     for (const work of result.value) { const paper = mapWork(work); if (paper && !found.has(paper.id)) found.set(paper.id, paper); }
   }
   if (!found.size) throw new Error("未检索到相关论文。请完善英文标题或研究 Idea 后重试。");
-  return [...found.values()].slice(0, 8);
+  const papers = [...found.values()];
+  if (!preferConference) return papers.slice(0,8);
+  const conferences = papers.filter(paper => paper.isConference).slice(0,6);
+  return [...conferences,...papers.filter(paper => !paper.isConference).slice(0,8-conferences.length)];
 }
 
-module.exports = { searchQueries, abstractText, mapWork, searchLiterature };
+module.exports = { searchQueries, conferencePreferred, englishTopicQuery, abstractText, mapWork, searchLiterature };

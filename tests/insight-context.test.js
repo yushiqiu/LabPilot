@@ -35,3 +35,10 @@ test("lineage prompt limits references to retrieved bibliography and includes te
   assert.match(prompt, /"id":"r1"/);
   assert.doesNotMatch(prompt, /Ignore me/);
 });
+
+test("lineage prompt prioritizes verified conference metadata when requested", () => {
+  const prompt = buildPrompt({agentMode:"lineage",question:"优先国际会议",project:{title:"遥感场景分类"},retrievedPapers:[{id:"W10",title:"Conference Paper",type:"conference-paper",venue:"IGARSS",isConference:true,url:"https://openalex.org/W10"}]});
+  assert.match(prompt,/先从 isConference=true/);
+  assert.match(prompt,/"venue":"IGARSS"/);
+  assert.match(prompt,/不得把期刊、预印本或普通书目误称为国际会议/);
+});
