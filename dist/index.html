@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LabPilot Research</title>
     <link rel="icon" type="image/svg+xml" href="./assets/labpilot-logo.svg" />
-    <link rel="stylesheet" href="./styles.css?v=20261112-insight-scroll" />
+    <link rel="stylesheet" href="./styles.css?v=20261112-research-graph" />
     <link rel="stylesheet" href="./landing.css?v=20261103-compact-register" />
     <link rel="stylesheet" href="./story.css?v=20261102-neural" />
   </head>
@@ -168,7 +168,7 @@
           <button class="nav-item" data-target="runs">实验管理</button>
           <button class="nav-item" data-target="discovery">数据发现</button>
           <button class="nav-item" data-target="insight">实验洞察</button>
-          <button class="nav-item" data-target="evidence">证据链</button>
+          <button class="nav-item" data-target="evidence">结论核验</button>
           <button class="nav-item" data-target="report">报告草稿</button>
         </nav>
 
@@ -692,7 +692,6 @@
                   </div>
                 </div>
               </details>
-              <p id="lineageSearchNote" class="help-text hidden">问题中可写“优先国际会议”或“优先 arXiv”。系统会标明会议来源、arXiv 版本与正式 DOI；会议级别和论文内容仍需核对原文。此模式不发送图像。</p>
               <div class="insight-materials-row">
                 <div class="image-preview" id="imagePreview">
                   <div class="insight-image-empty"><div class="insight-image-illustration" aria-hidden="true"><i></i><i></i><i></i></div><div><strong>尚无图像材料</strong><span>可加入训练曲线、混淆矩阵或样例。</span></div></div>
@@ -727,7 +726,7 @@
                   <canvas id="paperLineageCanvas" aria-label="AI 分析的论文、创新建议与相关技术关系图，可用右侧列表访问所有节点"></canvas>
                   <div class="paper-lineage-stage-top"><span class="paper-lineage-key"><i></i> 参考论文</span><span class="paper-lineage-key point"><i></i> 创新建议</span><span class="paper-lineage-key technique"><i></i> 相关技术</span></div>
                   <p id="paperLineageEmpty" class="paper-lineage-empty">运行“创新溯源”后，研究脉络会在这里展开。</p>
-                  <span class="paper-lineage-hint">拖动旋转 · 点击论文打开来源</span>
+                  <span class="paper-lineage-hint">拖动旋转 · 悬停查看关系 · 点击节点看详情</span>
                 </div>
                 <div class="paper-lineage-sidebar">
                   <div id="paperLineageDetail" class="paper-lineage-detail" aria-live="polite"></div>
@@ -745,35 +744,13 @@
           <section class="panel">
             <div class="panel-heading">
               <div>
-                <h2>论文证据链矩阵</h2>
-                <p>把论文主张和当前实验材料绑定，判断哪些结论能写、哪些还缺实验。</p>
+                <h2>哪些结论有实验支撑？</h2>
+                <p>逐条核对准备写进论文的结论。点记录查看原始数据；缺口说明还要补什么。新增实验后会重新计算。</p>
               </div>
-              <button id="syncEvidenceTasks" class="primary-button">生成补实验任务</button>
             </div>
+            <p id="evidenceSummary" class="evidence-summary"></p>
             <div id="claimMatrix" class="claim-matrix"></div>
           </section>
-
-          <div class="evidence-grid">
-            <section class="panel">
-              <div class="panel-heading">
-                <div>
-                  <h2>证据覆盖</h2>
-                  <p>逐项显示当前主张的核验状态。</p>
-                </div>
-              </div>
-              <div id="riskRadar" class="risk-radar"></div>
-            </section>
-
-            <section class="panel">
-              <div class="panel-heading">
-                <div>
-                  <h2>补实验任务</h2>
-                  <p>Agent 将证据缺口转化为下一轮可执行实验。</p>
-                </div>
-              </div>
-              <div id="experimentTasks" class="task-list"></div>
-            </section>
-          </div>
         </section>
 
         <section id="report" class="view">
@@ -799,6 +776,8 @@
         </section>
       </main>
     </div>
+
+    <dialog id="materialPreviewDialog" class="material-preview-dialog" aria-labelledby="materialPreviewTitle"><div class="material-preview-head"><div><p class="eyebrow">EXPERIMENT MATERIAL</p><h2 id="materialPreviewTitle">查看材料</h2></div><button id="closeMaterialPreview" type="button" class="secondary-button">关闭</button></div><div id="materialPreviewContent" class="material-preview-content"></div><div class="material-preview-footer"><a id="materialPreviewDownload" class="secondary-button" href="#">下载原文件</a></div></dialog>
 
     <dialog id="deleteExperimentDialog" class="import-dialog delete-experiment-dialog" aria-labelledby="deleteExperimentTitle">
       <h2 id="deleteExperimentTitle">删除实验</h2>
@@ -906,7 +885,7 @@
     <script src="./evidence-audit.js?v=20261102-evidence-audit"></script>
     <script src="./discovery-markdown.js?v=20261112-links"></script>
     <script src="./experiment-versions.js?v=20261022"></script>
-    <script src="./app.js?v=20261112-insight-scroll"></script>
+    <script src="./app.js?v=20261112-research-graph"></script>
     <script src="./agent-orbit.js?v=20261109-orbit3"></script>
     <script src="./experiment-management.js?v=20261109-media"></script>
     <script src="./version-management.js?v=20261109-records"></script>
@@ -915,7 +894,7 @@
     <script src="./verification-workflow.js?v=20261105"></script>
     <script src="./data-discovery.js?v=20261103-discovery"></script>
     <script src="./paper-lineage-model.js?v=20261112-arxiv"></script>
-    <script src="./paper-lineage.js?v=20261112-arxiv"></script>
+    <script src="./paper-lineage.js?v=20261112-research-graph"></script>
     <script src="./research-workspace.js?v=20261109-media"></script>
     <script src="./landing.js?v=20261102-page-snap"></script>
     <script src="./story-particles.js?v=20261102-chart-labels"></script>

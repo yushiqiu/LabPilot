@@ -34,6 +34,7 @@ test("lineage prompt limits references to retrieved bibliography and includes te
   assert.match(prompt, /不得编造论文/);
   assert.match(prompt, /"id":"r1"/);
   assert.doesNotMatch(prompt, /Ignore me/);
+  assert.match(prompt,/先考察主题相关的国际来源候选，再考察国内来源或中文论文候选/);
 });
 
 test("lineage prompt prioritizes verified conference metadata when requested", () => {

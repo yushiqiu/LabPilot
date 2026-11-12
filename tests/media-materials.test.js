@@ -46,6 +46,11 @@ test("experiment media upload, playback, metadata, deletion and account isolatio
     const playback = await fetch(`${base}/api/media/${item.id}`,{headers:{Cookie:cookieA,Range:"bytes=0-3"}});
     assert.equal(playback.status,206);
     assert.equal(await playback.text(),"RIFF");
+    const downloaded = await fetch(`${base}/api/media/${item.id}?download=1`,{headers:{Cookie:cookieA}});
+    assert.equal(downloaded.status,200);
+    assert.match(downloaded.headers.get("content-disposition"),/attachment; filename\*=UTF-8''sample\.wav/);
+    assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),file);
+    assert.equal((await fetch(`${base}/api/media/${item.id}?download=1`,{headers:{Cookie:cookieB}})).status,404);
     const updated = await fetch(`${base}/api/media/${item.id}`,{method:"PUT",headers:{Cookie:cookieA,"Content-Type":"application/json"},body:JSON.stringify({kind:"语音识别样例",runUid:"run-1",note:"测试片段"})});
     assert.equal((await updated.json()).media.kind,"语音识别样例");
     assert.equal((await fetch(`${base}/api/media/${item.id}`,{method:"DELETE",headers:{Cookie:cookieB}})).status,404);

@@ -16,7 +16,9 @@ test("literature search queries title and idea and deduplicates server records",
   const calls = [];
   const fakeFetch = async url => { calls.push(url.href); return { ok: true, json: async () => ({ results: [{ id: "https://openalex.org/W123", display_name: "A Study", doi: null }] }) }; };
   const papers = await searchLiterature({ title: "Remote sensing fusion", idea: "Gated cross-modal attention" }, fakeFetch);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 5);
+  assert.match(new URL(calls[0]).searchParams.get("filter"),/country_code:!CN/);
+  assert.match(new URL(calls[1]).searchParams.get("filter"),/country_code:CN/);
   assert.equal(papers.length, 1);
   assert.equal(papers[0].url, "https://openalex.org/W123");
   assert.deepEqual(searchQueries({ title: "a", idea: "" }), []);
@@ -27,12 +29,14 @@ test("literature queries start together and keep the title result first", async 
   const started = [];
   const fakeFetch = async url => {
     started.push(url.searchParams.get("search"));
-    await new Promise(resolve => setTimeout(resolve, started.length === 1 ? 30 : 5));
-    return {ok:true,json:async () => ({results:[{id:`https://openalex.org/W${url.searchParams.get("search").includes("Title") ? 1 : 2}`,display_name:"Paper"}]})};
+    const index = started.length;
+    await new Promise(resolve => setTimeout(resolve, index === 1 ? 30 : 5));
+    return {ok:true,json:async () => ({results:[{id:`https://openalex.org/W${index}`,display_name:"Paper"}]})};
   };
   const papers = await searchLiterature({title:"Title query",idea:"Idea query"},fakeFetch);
-  assert.deepEqual(started,["Title query","Idea query"]);
-  assert.deepEqual(papers.map(paper => paper.id),["W1","W2"]);
+  assert.deepEqual(started,["Title query","Title query","Title query","Title query","Idea query"]);
+  assert.deepEqual(papers.map(paper => paper.id),["W1","W2","W3","W4","W5"]);
+  assert.deepEqual(papers.slice(0,3).map(paper => paper.searchGroup),["international","domestic","chinese"]);
 });
 
 test("conference preference queries verified conference sources before journal fallback", async () => {

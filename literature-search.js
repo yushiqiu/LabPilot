@@ -66,7 +66,7 @@ function mapWork(work) {
   const isConference = type === "conference-paper" || venueType === "conference";
   const arxivUrl = (work.locations || []).filter(location => location.source?.id === `https://openalex.org/${ARXIV_SOURCE_ID}`).map(arxivLink).find(Boolean) || "";
   const category = isConference ? "会议论文" : type === "preprint" ? "预印本" : venueType === "journal" ? "期刊论文" : "来源待核对";
-  return { id, title, url: doi || arxivUrl || work.id, doi, arxivUrl, year, type, venue, venueType, isConference,
+  return { id, title, url: doi || arxivUrl || work.id, doi, arxivUrl, year, type, venue, venueType, isConference, language:String(work.language || ""),
     meta: [category, venue, arxivUrl ? "含 arXiv 版本" : "", authors, year].filter(Boolean).join(" · "), abstract: abstractText(work.abstract_inverted_index) };
 }
 
@@ -76,6 +76,14 @@ async function searchLiterature(project, fetchImpl = fetch, question = "") {
   const preferConference = conferencePreferred(question);
   const preferArxiv = arxivPreferred(question);
   const jobs = queries.map(query => ({ query, filter:"type:article|preprint|conference-paper", perPage:6 }));
+  if (!preferConference && !preferArxiv) {
+    const topic = englishTopicQuery(project) || queries.find(query => /[a-z]{4}/i.test(query)) || queries[0];
+    jobs.unshift(
+      {query:topic,filter:"type:article|preprint|conference-paper,primary_location.source.country_code:!CN",perPage:8,group:"international"},
+      {query:topic,filter:"type:article|preprint|conference-paper,primary_location.source.country_code:CN",perPage:6,group:"domestic"},
+      {query:queries[0],filter:"type:article|preprint|conference-paper,language:zh",perPage:5,group:"chinese"},
+    );
+  }
   if (preferArxiv) jobs.unshift({ query:englishTopicQuery(project) || queries[0], filter:`locations.source.id:${ARXIV_SOURCE_ID}`, perPage:10 });
   if (preferConference) {
     const topic = englishTopicQuery(project) || queries[0];
@@ -99,8 +107,8 @@ async function searchLiterature(project, fetchImpl = fetch, question = "") {
     } finally { clearTimeout(timeout); }
   }));
   if (results.every(result => result.status === "rejected")) throw new Error(`论文检索失败：${results[0].reason.message}。请稍后重试。`);
-  for (const result of results) if (result.status === "fulfilled") {
-    for (const work of result.value) { const paper = mapWork(work); if (paper && !found.has(paper.id)) found.set(paper.id, paper); }
+  for (const [index,result] of results.entries()) if (result.status === "fulfilled") {
+    for (const work of result.value) { const paper = mapWork(work); if (paper && !found.has(paper.id)) found.set(paper.id, {...paper,searchGroup:jobs[index].group || "general"}); }
   }
   if (!found.size) throw new Error("未检索到相关论文。请完善英文标题或研究 Idea 后重试。");
   const papers = [...found.values()];
@@ -113,7 +121,12 @@ async function searchLiterature(project, fetchImpl = fetch, question = "") {
     const arxiv = papers.filter(paper => paper.arxivUrl).slice(0,6).map(paper => ({...paper,url:paper.arxivUrl}));
     return [...arxiv,...papers.filter(paper => !paper.arxivUrl).slice(0,8-arxiv.length)];
   }
-  if (!preferConference) return papers.slice(0,8);
+  if (!preferConference) {
+    const international = papers.filter(paper => paper.searchGroup === "international").slice(0,5);
+    const domestic = papers.filter(paper => ["domestic","chinese"].includes(paper.searchGroup)).slice(0,3);
+    const selected = new Set([...international,...domestic].map(paper => paper.id));
+    return [...international,...domestic,...papers.filter(paper => !selected.has(paper.id))].slice(0,8);
+  }
   const conferences = papers.filter(paper => paper.isConference).slice(0,6);
   return [...conferences,...papers.filter(paper => !paper.isConference).slice(0,8-conferences.length)];
 }

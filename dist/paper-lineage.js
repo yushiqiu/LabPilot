@@ -1,6 +1,6 @@
 "use strict";
 
-const lineageState = { selected: "", projectId: "", result: null, nodes: [], edges: [], projected: [], yaw: .34, pitch: -.16, dragging: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0, frame: 0 };
+const lineageState = { selected: "", hovered: "", projectId: "", result: null, nodes: [], edges: [], projected: [], yaw: .34, pitch: -.16, dragging: false, moved: false, startX: 0, startY: 0, lastX: 0, lastY: 0, frame: 0 };
 const lineageReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const lineageCanvas = document.getElementById("paperLineageCanvas");
 const lineageStage = document.getElementById("paperLineageStage");
@@ -14,7 +14,6 @@ const lineageNode = id => id?.startsWith("paper:")
 
 function lineageMessage(message) { lineageElement("paperLineageStatus").textContent = message; }
 function syncInsightLineageVisibility() {
-  lineageElement("lineageSearchNote").classList.toggle("hidden", activeAgentMode !== "lineage");
   lineageElement("insightLineagePanel").classList.toggle("hidden", activeAgentMode !== "lineage" || !lineageState.result);
   if (activeAgentMode === "lineage" && lineageState.result) drawPaperLineage();
 }
@@ -28,7 +27,7 @@ function setInsightLineage(result) {
   syncInsightLineageVisibility(); renderPaperLineage();
 }
 function lineageSelect(id) {
-  lineageState.selected = id;
+  lineageState.selected = id; lineageState.hovered = "";
   renderPaperLineageDetail();
   renderPaperLineageList();
   drawPaperLineage();
@@ -111,21 +110,21 @@ function lineageGeometry() {
     lineageCanvas.style.width = `${width}px`; lineageCanvas.style.height = `${height}px`;
   }
   lineageContext.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { width, height, centerX: width * .5, centerY: height * .53, radius: Math.min(width * .35, height * .37, 240) };
+  return { width, height, centerX: width * .5, centerY: height * .53, radius: Math.min(width * .32, height * .4, 285) };
 }
 function drawPaperLineage() {
   const g = lineageGeometry(); if (!g) return;
   const ctx = lineageContext, { width, height, centerX, centerY, radius } = g;
   ctx.clearRect(0, 0, width, height);
-  const halo = ctx.createRadialGradient(centerX, centerY, radius * .1, centerX, centerY, radius * 1.3);
-  halo.addColorStop(0, "rgba(89,125,141,.15)"); halo.addColorStop(.64, "rgba(76,105,129,.07)"); halo.addColorStop(1, "rgba(10,23,42,0)");
+  const halo = ctx.createRadialGradient(centerX, centerY, radius * .1, centerX, centerY, radius * 1.35);
+  halo.addColorStop(0, "rgba(107,153,154,.13)"); halo.addColorStop(.68, "rgba(184,151,103,.06)"); halo.addColorStop(1, "rgba(255,253,248,0)");
   ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(centerX, centerY, radius * 1.32, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "rgba(202,175,132,.19)"; ctx.lineWidth = 1;
-  for (const fraction of [.38, .75, 1]) { ctx.beginPath(); ctx.ellipse(centerX, centerY, radius, radius * fraction, -.08, 0, Math.PI * 2); ctx.stroke(); }
-  for (let i = 0; i < 28; i++) {
+  ctx.strokeStyle = "rgba(155,128,93,.19)"; ctx.lineWidth = 1;
+  for (const fraction of [.46, .82]) { ctx.beginPath(); ctx.ellipse(centerX, centerY, radius * 1.06, radius * fraction, -.08, 0, Math.PI * 2); ctx.stroke(); }
+  for (let i = 0; i < 18; i++) {
     const a = i * 2.399963229728653 + lineageState.yaw * (i % 3 ? 1 : -1);
     const band = .37 + (i % 5) * .13;
-    ctx.fillStyle = i % 4 ? "rgba(170,203,198,.19)" : "rgba(226,185,120,.24)";
+    ctx.fillStyle = i % 4 ? "rgba(77,139,136,.16)" : "rgba(179,132,72,.19)";
     ctx.beginPath(); ctx.arc(centerX + Math.cos(a) * radius * band, centerY + Math.sin(a) * radius * band * .68, i % 6 ? 1.4 : 2.3, 0, Math.PI * 2); ctx.fill();
   }
   const count = lineageState.nodes.length;
@@ -142,30 +141,58 @@ function drawPaperLineage() {
   });
   lineageState.projected = projected;
   const byId = new Map(projected.map(node => [node.id, node]));
+  const focusId = lineageState.hovered || lineageState.selected;
+  const neighbors = new Set(lineageState.edges.filter(edge => edge.from === focusId || edge.to === focusId).flatMap(edge => [edge.from,edge.to]));
   for (const edge of lineageState.edges) {
     const a = byId.get(edge.from), b = byId.get(edge.to); if (!a || !b) continue;
-    const active = !lineageState.selected || edge.from === lineageState.selected || edge.to === lineageState.selected;
-    ctx.strokeStyle = active ? `rgba(209,175,121,${.22 + (a.z + b.z + 2) * .1})` : "rgba(201,177,143,.09)";
-    ctx.lineWidth = active ? 1.5 : 1;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(centerX, centerY, b.x, b.y); ctx.stroke();
+    const active = edge.from === focusId || edge.to === focusId;
+    ctx.strokeStyle = active ? "rgba(168,116,52,.57)" : "rgba(130,151,155,.12)";
+    ctx.lineWidth = active ? 1.8 : .8;
+    const middleX = (a.x + b.x) / 2, middleY = (a.y + b.y) / 2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(middleX + (centerX - middleX) * .14, middleY + (centerY - middleY) * .14, b.x, b.y); ctx.stroke();
   }
   for (const node of [...projected].sort((a, b) => a.z - b.z)) {
     const selected = node.id === lineageState.selected;
-    if (selected) { ctx.fillStyle = node.type === "point" ? "rgba(220,176,105,.22)" : node.type === "technique" ? "rgba(166,177,227,.22)" : "rgba(118,188,174,.22)"; ctx.beginPath(); ctx.arc(node.x, node.y, node.size + 11, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = node.type === "point" ? (node.z > -.25 ? "#d9b477" : "#9b835e") : node.type === "technique" ? (node.z > -.25 ? "#a6b1e3" : "#707eb6") : (node.z > -.25 ? "#9bcac2" : "#5f8f8d");
-    ctx.globalAlpha = .52 + (node.z + 1) * .24;
-    ctx.beginPath(); ctx.arc(node.x, node.y, node.size, 0, Math.PI * 2); ctx.fill();
+    const emphasized = selected || node.id === lineageState.hovered || neighbors.has(node.id);
+    if (selected || node.id === lineageState.hovered) { ctx.fillStyle = node.type === "point" ? "rgba(190,137,65,.19)" : node.type === "technique" ? "rgba(100,121,190,.18)" : "rgba(56,137,129,.18)"; ctx.beginPath(); ctx.arc(node.x, node.y, node.size + 10, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = node.type === "point" ? "#c59352" : node.type === "technique" ? "#899bd3" : "#65a9a1";
+    ctx.globalAlpha = emphasized ? 1 : .45 + (node.z + 1) * .18;
+    ctx.beginPath(); ctx.arc(node.x, node.y, selected ? node.size + 2 : node.size, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1; ctx.stroke();
-    if (node.z > .25 || selected) {
-      const label = node.label.length > 14 ? node.label.slice(0, 14) + "…" : node.label;
-      ctx.font = `${selected ? "600 " : ""}12px "IBM Plex Sans SC", sans-serif`;
-      ctx.textAlign = "center";
-      const textWidth = ctx.measureText(label).width;
-      ctx.fillStyle = "rgba(15,29,48,.76)"; ctx.beginPath(); ctx.roundRect(node.x - textWidth / 2 - 9, node.y + node.size + 5, textWidth + 18, 23, 6); ctx.fill();
-      ctx.fillStyle = "#f7f1e7"; ctx.fillText(label, node.x, node.y + node.size + 21);
-    }
+    ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.5; ctx.stroke();
   }
+  drawPaperLineageLabels(ctx, projected, neighbors, g);
+}
+function drawPaperLineageLabels(ctx, projected, neighbors, {width,height}) {
+  const focusId = lineageState.hovered || lineageState.selected;
+  const primary = projected.find(node => node.id === focusId);
+  const connected = projected.filter(node => node.id !== focusId && neighbors.has(node.id)).sort((a,b) => b.z - a.z).slice(0,4);
+  const labels = [primary,...connected].filter(Boolean), occupied = [];
+  for (const node of labels) {
+    const isPrimary = node.id === focusId;
+    ctx.font = `${isPrimary ? "600 " : ""}12px "IBM Plex Sans SC", "Microsoft YaHei", sans-serif`;
+    let label = String(node.label || "");
+    while (label.length > 3 && ctx.measureText(label).width > (isPrimary ? 180 : 142)) label = label.slice(0,-1);
+    if (label !== node.label) label = label.trimEnd() + "…";
+    const boxWidth = Math.ceil(ctx.measureText(label).width) + 22, boxHeight = 26;
+    const offset = node.size + 11;
+    const candidates = [
+      {x:node.x + offset,y:node.y - boxHeight/2},
+      {x:node.x - offset - boxWidth,y:node.y - boxHeight/2},
+      {x:node.x - boxWidth/2,y:node.y + offset},
+      {x:node.x - boxWidth/2,y:node.y - offset - boxHeight},
+    ];
+    const box = candidates.find(candidate => candidate.x >= 12 && candidate.y >= 57 && candidate.x + boxWidth <= width - 12 && candidate.y + boxHeight <= height - 34 && occupied.every(other => candidate.x + boxWidth + 7 < other.x || candidate.x > other.x + other.width + 7 || candidate.y + boxHeight + 6 < other.y || candidate.y > other.y + other.height + 6));
+    if (!box) continue;
+    occupied.push({...box,width:boxWidth,height:boxHeight});
+    ctx.fillStyle = isPrimary ? "rgba(255,253,248,.98)" : "rgba(255,253,248,.92)";
+    ctx.strokeStyle = isPrimary ? "rgba(175,129,70,.76)" : "rgba(150,158,156,.48)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(box.x,box.y,boxWidth,boxHeight,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#273746"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText(label,box.x + 11,box.y + boxHeight/2 + .5);
+  }
+  ctx.textBaseline = "alphabetic";
 }
 function lineageTick(time) {
   if (!lineageReducedMotion.matches && !lineageState.dragging && !document.hidden && lineageElement("insight").classList.contains("active") && !lineageElement("insightLineagePanel").classList.contains("hidden") && time - lineageState.frame > 32) {
@@ -182,7 +209,9 @@ lineageCanvas.addEventListener("pointerdown", event => {
 lineageCanvas.addEventListener("pointermove", event => {
   if (!lineageState.dragging) {
     const box = lineageCanvas.getBoundingClientRect();
-    lineageCanvas.style.cursor = lineageState.projected.some(node => Math.hypot(node.x - (event.clientX - box.left), node.y - (event.clientY - box.top)) <= node.size + 9) ? "pointer" : "grab";
+    const hit = [...lineageState.projected].sort((a,b) => b.z - a.z).find(node => Math.hypot(node.x - (event.clientX - box.left), node.y - (event.clientY - box.top)) <= node.size + 9);
+    lineageCanvas.style.cursor = hit ? "pointer" : "grab";
+    if ((hit?.id || "") !== lineageState.hovered) { lineageState.hovered = hit?.id || ""; drawPaperLineage(); }
     return;
   }
   const dx = event.clientX - lineageState.lastX, dy = event.clientY - lineageState.lastY;
@@ -190,6 +219,7 @@ lineageCanvas.addEventListener("pointermove", event => {
   lineageState.yaw += dx * .008; lineageState.pitch = Math.max(-.9, Math.min(.9, lineageState.pitch + dy * .006));
   lineageState.lastX = event.clientX; lineageState.lastY = event.clientY; drawPaperLineage();
 });
+lineageCanvas.addEventListener("pointerleave", () => { if (!lineageState.dragging && lineageState.hovered) { lineageState.hovered = ""; drawPaperLineage(); } });
 lineageCanvas.addEventListener("pointerup", event => {
   lineageState.dragging = false;
   if (lineageState.moved) return;

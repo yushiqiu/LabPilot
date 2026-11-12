@@ -136,7 +136,7 @@ const agentModes = {
   },
   lineage: {
     label: "创新溯源 Agent",
-    question: "结合当前研究 Idea 和实验现象，自动检索相关论文，匹配参考文献、创新建议与相关技术，并说明依据和验证方法。",
+    question: "先检索国际相关研究，再补充国内或中文研究。结合当前 Idea 和实验结果，匹配参考论文、创新建议与相关技术，并说明依据和验证方法。",
     status: "正在检索论文并整理知识关联...",
   },
 };
@@ -224,9 +224,6 @@ const els = {
   profileReportCount: document.getElementById("profileReportCount"),
   profileActivity: document.getElementById("profileActivity"),
   claimMatrix: document.getElementById("claimMatrix"),
-  riskRadar: document.getElementById("riskRadar"),
-  experimentTasks: document.getElementById("experimentTasks"),
-  syncEvidenceTasks: document.getElementById("syncEvidenceTasks"),
   sidebarExperimentName: document.getElementById("sidebarExperimentName"),
   sidebarExperimentLabel: document.getElementById("sidebarExperimentLabel"),
   sidebarExperimentMeta: document.getElementById("sidebarExperimentMeta"),
@@ -429,7 +426,7 @@ function switchView(target) {
     runs: ["Experiment Records", "实验管理"],
     discovery: ["Data Discovery", "实验数据发现"],
     insight: ["Research Agent", "实验洞察"],
-    evidence: ["Evidence Chain", "证据链"],
+    evidence: ["Claim Review", "结论核验"],
     report: ["Report Draft", "报告草稿"],
   };
   const [eyebrow, title] = titles[target] || titles.overview;
@@ -991,36 +988,20 @@ function strengthClass(strength) {
 
 function renderEvidenceChain() {
   const { claims } = getEvidenceModel();
+  document.getElementById("evidenceSummary").textContent = `${claims.filter(item => item.strength !== "弱").length} / ${claims.length} 项结论有单次实验的初步支持；仍需核对对照条件和重复结果。`;
   els.claimMatrix.innerHTML = claims
     .map(
       (item) => `
         <article class="claim-card ${strengthClass(item.strength)}">
-          <div>
+          <div class="claim-card-title">
             <span class="claim-strength">${item.strength === "弱" ? "待核验" : "初步支持"}</span>
             <h3>${escapeHtml(item.claim)}</h3>
           </div>
-          <p><b>当前证据</b>${escapeHtml(item.evidence)}</p>
-          ${item.refs?.length ? `<div class="claim-refs">${item.refs.map(ref => `<button type="button" data-evidence-run="${escapeHtml(ref)}">记录 ${escapeHtml(ref)} ↗</button>`).join("")}</div>` : ""}
-          <p><b>证据缺口</b>${escapeHtml(item.gap)}</p>
-          <p><b>下一步</b>${escapeHtml(item.next)}</p>
-        </article>
-      `,
-    )
-    .join("");
-
-  els.riskRadar.innerHTML = `<p class="coverage-note">${claims.filter(item => item.strength !== "弱").length} / ${claims.length} 项主张有初步支持。该状态依据已归档记录计算，不代表统计显著或论文可发表性。</p>` + claims.map(item => `<div class="coverage-row"><strong>${escapeHtml(item.claim)}</strong><span class="${item.strength === "弱" ? "pending" : "supported"}">${item.strength === "弱" ? "待核验" : "初步支持"}</span></div>`).join("");
-
-  els.experimentTasks.innerHTML = claims
-    .filter((item) => item.strength !== "强")
-    .map(
-      (item, index) => `
-        <article class="experiment-task">
-          <span>P${index + 1}</span>
-          <div>
-            <strong>${escapeHtml(item.next)}</strong>
-            <small>支撑 claim：${escapeHtml(item.claim)}</small>
+          <div class="claim-card-fields">
+            <div><b>对应记录</b><p>${escapeHtml(item.evidence)}</p>${item.refs?.length ? `<div class="claim-refs">${item.refs.map(ref => `<button type="button" data-evidence-run="${escapeHtml(ref)}">${escapeHtml(ref)} ↗</button>`).join("")}</div>` : ""}</div>
+            <div><b>还缺什么</b><p>${escapeHtml(item.gap)}</p></div>
+            <div><b>建议补充</b><p>${escapeHtml(item.next)}</p></div>
           </div>
-          <button type="button" class="text-button" data-review-target="runs">查看记录</button>
         </article>
       `,
     )
@@ -1044,7 +1025,6 @@ function setAgentMode(mode, options = {}) {
   els.agentModes.forEach((item) => item.classList.toggle("active", item.dataset.agentMode === activeAgentMode));
   if (options.fromOrbit) window.updateAgentOrbitSelection?.(activeAgentMode);
   else window.selectAgentOrbit?.(activeAgentMode);
-  document.getElementById("lineageSearchNote").classList.toggle("hidden", activeAgentMode !== "lineage");
   if (typeof syncInsightLineageVisibility === "function") syncInsightLineageVisibility();
   document.getElementById("agentQuestion").value = agentModes[activeAgentMode].question;
   els.insightStatus.textContent = `已切换为${agentModes[activeAgentMode].label}。`;
@@ -1186,14 +1166,14 @@ function renderImageMaterials() {
   const recordOptions = item => `<option value="">未关联记录</option>${runs.map(run => `<option value="${escapeHtml(run.uid)}" ${item.runUid === run.uid ? "selected" : ""}>${escapeHtml(run.experiment)} · ${escapeHtml(run.model)} · Seed ${escapeHtml(run.seed)}</option>`).join("")}`;
   els.imageGallery.innerHTML = visibleImages.length || visibleMedia.length ? kindList + visibleImages.map((image,index) => `${index === 0 || image.kind !== visibleImages[index-1].kind ? `<h4 class="material-group-heading">图片 <span>/ ${escapeHtml(image.kind || "其他材料")}</span></h4>` : ""}
     <article class="image-material" data-image-id="${escapeHtml(image.id)}">
-      <img src="${image.dataUrl}" alt="${escapeHtml(image.name)}" />
+      <button type="button" class="material-thumb-button" data-image-action="preview" aria-label="查看图片：${escapeHtml(image.name)}"><img src="${image.dataUrl}" alt="" /></button>
       <div class="image-material-body">
         <strong class="image-material-title" title="${escapeHtml(image.name)}">${escapeHtml(image.name)}</strong>
         <span class="image-material-meta">图片 · ${image.width} × ${image.height}</span>
         <label>用途<input data-image-field="kind" list="materialKindSuggestions" maxlength="40" value="${escapeHtml(image.kind || "其他材料")}" placeholder="填写材料用途" /></label>
         <label>关联实验记录<select data-image-field="runUid">${recordOptions(image)}</select></label>
         <label>备注<input data-image-field="note" maxlength="120" value="${escapeHtml(image.note || "")}" placeholder="例如：第 40 轮训练曲线" /></label>
-        <div class="image-material-actions"><label class="image-agent-toggle"><input type="checkbox" data-image-field="useInAgent" ${(image.useInAgent ?? images.indexOf(image) < 3) ? "checked" : ""} /> 用于实验洞察</label><button type="button" data-image-action="delete">删除图像</button></div>
+        <div class="image-material-actions"><label class="image-agent-toggle"><input type="checkbox" data-image-field="useInAgent" ${(image.useInAgent ?? images.indexOf(image) < 3) ? "checked" : ""} /> 用于实验洞察</label><div class="material-card-controls"><button type="button" data-image-action="preview">查看</button><button type="button" data-image-action="download">下载</button><button type="button" data-image-action="delete">删除</button></div></div>
       </div>
     </article>`).join("") + visibleMedia.map((item,index) => `${index === 0 || item.mime.split("/")[0] !== visibleMedia[index-1].mime.split("/")[0] || item.kind !== visibleMedia[index-1].kind ? `<h4 class="material-group-heading">${item.mime.startsWith("audio/") ? "音频" : "视频"} <span>/ ${escapeHtml(item.kind || "其他材料")}</span></h4>` : ""}
     <article class="image-material" data-media-id="${escapeHtml(item.id)}">
@@ -1204,7 +1184,7 @@ function renderImageMaterials() {
         <label>用途<input data-media-field="kind" list="materialKindSuggestions" maxlength="40" value="${escapeHtml(item.kind)}" placeholder="填写材料用途" /></label>
         <label>关联实验记录<select data-media-field="runUid">${recordOptions(item)}</select></label>
         <label>备注<input data-media-field="note" maxlength="200" value="${escapeHtml(item.note)}" placeholder="记录内容或关键片段" /></label>
-        <div class="image-material-actions"><span>归档材料</span><button type="button" data-media-action="delete">删除材料</button></div>
+        <div class="image-material-actions"><span>归档材料</span><div class="material-card-controls"><button type="button" data-media-action="preview">查看</button><button type="button" data-media-action="download">下载</button><button type="button" data-media-action="delete">删除</button></div></div>
       </div>
     </article>`).join("") : `<div class="image-gallery-empty"><strong>${counts.all ? "没有符合条件的材料" : "还没有实验材料"}</strong><p>${counts.all ? "试试切换媒介或用途筛选。" : "添加图片、音频或视频，并为材料标注用途与关联记录。"}</p></div>`;
   const selectedImages = imagesForAgent();
@@ -1421,7 +1401,11 @@ async function runInsightWithFeedback({ questionOverride, parentAnalysisId = "" 
     });
     renderQwenInsight(result.text,{followupQuestion:parentAnalysisId ? questionOverride : ""});
     document.getElementById("insightResultScroll").scrollTop = 0;
-    if (result.timing) els.insightStatus.textContent = `已生成 · ${isLineage ? `候选会议 ${result.retrieval?.conferenceCount || 0}、arXiv ${result.retrieval?.arxivCount || 0} 篇；引用会议 ${result.lineage?.papers?.filter(paper => paper.isConference).length || 0}、arXiv ${result.lineage?.papers?.filter(paper => paper.arxivUrl).length || 0} 篇 · 文献检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}模型首字 ${(result.timing.firstTokenMs / 1000).toFixed(1)} 秒 · 总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
+    if (result.timing) {
+      const groups = (result.retrieval?.internationalCount || 0) + (result.retrieval?.domesticCount || 0);
+      const sources = groups ? `国际候选 ${result.retrieval.internationalCount}、国内/中文候选 ${result.retrieval.domesticCount} 篇` : `会议候选 ${result.retrieval?.conferenceCount || 0}、含 arXiv 版本 ${result.retrieval?.arxivCount || 0} 篇`;
+      els.insightStatus.textContent = `已生成 · ${isLineage ? `${sources} · 检索 ${(result.timing.searchMs / 1000).toFixed(1)} 秒 · ` : ""}总计 ${(result.timing.totalMs / 1000).toFixed(1)} 秒`;
+    }
     if (result.lineage && typeof setInsightLineage === "function") setInsightLineage(result.lineage);
     else if (typeof clearInsightLineage === "function") clearInsightLineage();
     lastAgentResult = { experimentId: activeExperimentId, scope: window.insightFindingFocus?.experimentId === activeExperimentId ? "finding" : "project", records: JSON.stringify(runs), source: "qwen" };
@@ -2189,7 +2173,25 @@ els.imageGallery.addEventListener("change", (event) => {
   els.imageManagementStatus.textContent = "图像信息已更新。";
 });
 els.imageGallery.addEventListener("click", (event) => {
-  if (event.target.dataset.mediaAction === "delete") {
+  const actionButton = event.target.closest("[data-media-action],[data-image-action]");
+  if (!actionButton) return;
+  const mediaAction = actionButton.dataset.mediaAction;
+  const imageAction = actionButton.dataset.imageAction;
+  if (mediaAction === "preview" || mediaAction === "download") {
+    const item = activeMedia.find(row => row.id === actionButton.closest("[data-media-id]")?.dataset.mediaId);
+    if (!item) return;
+    if (mediaAction === "preview") openMaterialPreview(item,`/api/media/${encodeURIComponent(item.id)}`,`/api/media/${encodeURIComponent(item.id)}?download=1`);
+    else downloadMaterial(`/api/media/${encodeURIComponent(item.id)}?download=1`,item.name);
+    return;
+  }
+  if (imageAction === "preview" || imageAction === "download") {
+    const image = imagesForActiveExperiment().find(row => row.id === actionButton.closest("[data-image-id]")?.dataset.imageId);
+    if (!image) return;
+    if (imageAction === "preview") openMaterialPreview(image,image.dataUrl,image.dataUrl);
+    else downloadMaterial(image.dataUrl,image.name);
+    return;
+  }
+  if (mediaAction === "delete") {
     const id = event.target.closest("[data-media-id]")?.dataset.mediaId;
     if (!id) return;
     fetch(`/api/media/${encodeURIComponent(id)}`,{method:"DELETE"}).then(async response => {
@@ -2199,7 +2201,7 @@ els.imageGallery.addEventListener("click", (event) => {
     }).catch(error => { els.imageManagementStatus.textContent = error.message; });
     return;
   }
-  if (event.target.dataset.imageAction !== "delete") return;
+  if (imageAction !== "delete") return;
   const id = event.target.closest("[data-image-id]")?.dataset.imageId;
   const experiment = experiments.find((item) => item.id === activeExperimentId);
   experiment.images = imagesForActiveExperiment().filter((image) => image.id !== id);
@@ -2207,6 +2209,28 @@ els.imageGallery.addEventListener("click", (event) => {
   renderImageMaterials(); renderMetrics(); drawLineChart();
   els.imageManagementStatus.textContent = "图像已删除。";
 });
+function downloadMaterial(url,name) {
+  const link = document.createElement("a");
+  link.href = url; link.download = name || "material";
+  document.body.append(link); link.click(); link.remove();
+}
+function openMaterialPreview(item,url,downloadUrl) {
+  const dialog = document.getElementById("materialPreviewDialog");
+  const content = document.getElementById("materialPreviewContent");
+  const isImage = Boolean(item.dataUrl);
+  const mediaType = isImage ? "image" : item.mime.split("/")[0];
+  const viewer = document.createElement(mediaType === "image" ? "img" : mediaType === "audio" ? "audio" : "video");
+  viewer.src = url;
+  if (mediaType === "image") viewer.alt = item.name || "实验图像";
+  else { viewer.controls = true; viewer.preload = "metadata"; }
+  content.replaceChildren(viewer);
+  document.getElementById("materialPreviewTitle").textContent = item.name || "实验材料";
+  const download = document.getElementById("materialPreviewDownload");
+  download.href = downloadUrl; download.download = item.name || "material";
+  dialog.showModal();
+}
+document.getElementById("closeMaterialPreview").addEventListener("click", () => document.getElementById("materialPreviewDialog").close());
+document.getElementById("materialPreviewDialog").addEventListener("close", () => document.getElementById("materialPreviewContent").replaceChildren());
 
 els.runInsight.addEventListener("click", runInsightWithFeedback);
 els.generateReport.addEventListener("click", () => {
@@ -2219,10 +2243,6 @@ els.generateReport.addEventListener("click", () => {
 });
 els.downloadMarkdown.addEventListener("click", downloadMarkdown);
 els.printReport.addEventListener("click", savePdfReport);
-els.syncEvidenceTasks.addEventListener("click", () => {
-  renderEvidenceChain();
-  switchView("evidence");
-});
 els.resetData.addEventListener("click", () => {
   const targetName = typeof versionsFor === "function" ? (activeVersion === "all" ? versionsFor()[0]?.name : versionsFor().find(v => v.id === activeVersion)?.name) : "当前实验";
   if (!window.confirm(`这会用示例数据替换「${targetName || "当前版本"}」中的实验记录。确定继续吗？`)) return;
