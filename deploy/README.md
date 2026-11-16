@@ -1,6 +1,6 @@
 # 华为云单机演示部署
 
-LabPilot 是 Node.js 24 服务，页面和 API 由同一个进程提供。演示阶段用 **1 台 ECS + Docker Compose + Caddy** 即可运行。Caddy 对外提供 HTTPS；应用仅在容器内部暴露 4174 端口。账号、实验和分析历史使用 SQLite，音视频文件单独存放，两者共用 `labpilot_data` 持久卷。不要部署多份应用实例共享这个 SQLite 文件。
+LabPilot 是 Node.js 24 服务，页面和 API 由同一个进程提供。演示阶段用 **1 台 ECS + Docker Compose + Caddy** 即可运行。默认只启动应用并将 4174 端口绑定到 ECS 本机；启用 `public` profile 后，Caddy 对外提供 HTTPS。账号、实验和分析历史使用 SQLite，音视频文件单独存放，两者共用 `labpilot_data` 持久卷。不要部署多份应用实例共享这个 SQLite 文件。
 
 ## 先准备
 
@@ -24,7 +24,7 @@ chmod 600 .env
 
 ```bash
 docker compose --env-file .env config --quiet
-docker compose --env-file .env up -d --build
+docker compose --profile public --env-file .env up -d --build
 docker compose --env-file .env ps
 curl -fsS https://demo.example.com/api/health
 ```
@@ -37,7 +37,7 @@ curl -fsS https://demo.example.com/api/health
 
 ```bash
 git pull --ff-only
-docker compose --env-file .env up -d --build
+docker compose --profile public --env-file .env up -d --build
 docker compose --env-file .env logs --tail=100 app web
 ```
 
