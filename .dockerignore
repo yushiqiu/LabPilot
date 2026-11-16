@@ -1,0 +1,11 @@
+.git
+.env*
+!.env.example
+data
+node_modules
+tests
+scripts
+output
+tmp
+*.log
+sync-sources.json

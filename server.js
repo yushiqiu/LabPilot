@@ -13,6 +13,7 @@ const { createStore } = require("./labpilot-store");
 const ROOT = __dirname;
 const DIST = path.join(ROOT, "dist");
 const PORT = Number(process.env.PORT || 4174);
+const HOST = process.env.HOST || "127.0.0.1";
 const MEDIA_DIR = process.env.LABPILOT_MEDIA_DIR || path.join(ROOT, "data", "media");
 const MEDIA_MIME = new Map([["audio/mpeg","mp3"],["audio/wav","wav"],["audio/x-wav","wav"],["audio/ogg","ogg"],["audio/webm","webm"],["audio/mp4","m4a"],["video/mp4","mp4"],["video/webm","webm"],["video/ogg","ogv"]]);
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
@@ -21,8 +22,9 @@ let store;
 function database() { return store ||= createStore(process.env.LABPILOT_DB_PATH); }
 function sessionToken(req) { return (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("labpilot_session="))?.slice(17) || ""; }
 function sessionUser(req) { return database().userForToken(sessionToken(req)); }
-function setSessionCookie(req, res, token) { res.setHeader("Set-Cookie", `labpilot_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${req.socket.encrypted ? "; Secure" : ""}`); }
-function clearSessionCookie(res) { res.setHeader("Set-Cookie", "labpilot_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"); }
+function secureSession(req) { return req.socket.encrypted || process.env.LABPILOT_HTTPS_PROXY === "1"; }
+function setSessionCookie(req, res, token) { res.setHeader("Set-Cookie", `labpilot_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureSession(req) ? "; Secure" : ""}`); }
+function clearSessionCookie(req, res) { res.setHeader("Set-Cookie", `labpilot_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureSession(req) ? "; Secure" : ""}`); }
 function sameOrigin(req) { const origin = req.headers.origin; return !origin || origin === `http://${req.headers.host}` || origin === `https://${req.headers.host}`; }
 
 function loadEnvFile(filePath) {
@@ -399,7 +401,7 @@ const server = http.createServer(async (req, res) => {
       const user = sessionUser(req);
       if (!user) throw Object.assign(new Error("请先登录。"), { status: 401 });
       if (req.method === "GET" && route === "/api/auth/me") { sendJson(res,200,{user}); return; }
-      if (req.method === "POST" && route === "/api/auth/logout") { database().logout(sessionToken(req)); clearSessionCookie(res); sendJson(res,200,{ok:true}); return; }
+      if (req.method === "POST" && route === "/api/auth/logout") { database().logout(sessionToken(req)); clearSessionCookie(req,res); sendJson(res,200,{ok:true}); return; }
       if (req.method === "PUT" && route === "/api/auth/profile") { sendJson(res,200,{user:database().updateProfile(user.id,JSON.parse(await readBody(req)))}); return; }
       if (req.method === "GET" && route === "/api/workspace") { sendJson(res,200,database().getWorkspace(user.id)); return; }
       if (req.method === "PUT" && route === "/api/workspace") { const body=JSON.parse(await readBody(req)); sendJson(res,200,database().saveWorkspace(user.id,body.revision,body.workspace)); return; }
@@ -411,10 +413,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (requestUrl.pathname.startsWith("/api/sources")) {
+    if (process.env.LABPILOT_DISABLE_SOURCES === "1") { sendJson(res,404,{error:"云端未启用本机同步源。"}); return; }
     if (!sessionUser(req)) { sendJson(res,401,{error:"请先登录。"}); return; }
     // Local file and SSH access are available only to the same-origin UI.
     const origin = req.headers.origin;
-    if ((origin && origin !== `http://${req.headers.host}`) || req.headers["sec-fetch-site"] === "cross-site" || req.headers["x-labpilot-client"] !== "workspace") {
+    if (!sameOrigin(req) || req.headers["sec-fetch-site"] === "cross-site" || req.headers["x-labpilot-client"] !== "workspace") {
       sendJson(res, 403, { error: "请从本机 LabPilot 页面访问同步源。" }); return;
     }
     if (req.method !== "GET") { sendJson(res, 405, { error: "Method not allowed" }); return; }
@@ -512,7 +515,7 @@ const server = http.createServer(async (req, res) => {
   res.end("Method not allowed");
 });
 
-if (require.main === module) server.listen(PORT, "127.0.0.1", () => {
-  console.log(`LabPilot server running at http://127.0.0.1:${PORT}/`);
+if (require.main === module) server.listen(PORT, HOST, () => {
+  console.log(`LabPilot server running at http://${HOST}:${PORT}/`);
 });
 module.exports = { buildPrompt };

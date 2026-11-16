@@ -1,5 +1,7 @@
 # LabPilot Research 使用说明
 
+华为云单机演示部署步骤见 [部署指南](deploy/README.md)。项目提供 `Dockerfile`、`compose.yaml` 和 Caddy HTTPS 反向代理配置；云端持久化 SQLite 与媒体文件，不需要前端构建。
+
 页面字体随项目本地提供：正文使用 IBM Plex Sans SC，标题使用 Noto Serif SC。字体分别遵循 SIL Open Font License 1.1，授权文本见 `dist/assets/fonts/IBM-Plex-LICENSE.txt` 与 `dist/assets/fonts/Noto-Serif-LICENSE.txt`。
 
 LabPilot Research 是一个面向深度学习实验管理的 AI Agent Demo。平台支持管理多个实验、归档主实验/消融实验/稳定性实验记录、可视化指标结果，并调用 Qwen 多模态模型对实验表格和图像材料进行科研分析。
