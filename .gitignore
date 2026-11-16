@@ -5,6 +5,7 @@
 node_modules/
 *.log
 tmp/
+.auto-deploy/
 sync-sources.json
 data/
 文档/

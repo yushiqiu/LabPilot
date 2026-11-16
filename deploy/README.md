@@ -16,16 +16,16 @@ LabPilot 是 Node.js 24 服务，页面和 API 由同一个进程提供。演示
 ```bash
 git clone git@github.com:yushiqiu/LabPilot.git
 cd LabPilot
-cp deploy/.env.production.example .env.production
-chmod 600 .env.production
+cp deploy/.env.production.example .env
+chmod 600 .env
 ```
 
-编辑 `.env.production`，填写真实 `LABPILOT_DOMAIN`、`DASHSCOPE_API_KEY`、`DASHSCOPE_BASE_URL` 和模型名。域名写纯主机名，如 `demo.example.com`，不带 `https://` 或路径。然后执行：
+编辑 `.env`，填写真实 `LABPILOT_DOMAIN`、`DASHSCOPE_API_KEY`、`DASHSCOPE_BASE_URL` 和模型名。域名写纯主机名，如 `demo.example.com`，不带 `https://` 或路径。`auto-deploy` Skill 也会在服务器创建这个文件，因此两种部署方式使用同一配置。然后执行：
 
 ```bash
-docker compose --env-file .env.production config --quiet
-docker compose --env-file .env.production up -d --build
-docker compose --env-file .env.production ps
+docker compose --env-file .env config --quiet
+docker compose --env-file .env up -d --build
+docker compose --env-file .env ps
 curl -fsS https://demo.example.com/api/health
 ```
 
@@ -37,16 +37,16 @@ curl -fsS https://demo.example.com/api/health
 
 ```bash
 git pull --ff-only
-docker compose --env-file .env.production up -d --build
-docker compose --env-file .env.production logs --tail=100 app web
+docker compose --env-file .env up -d --build
+docker compose --env-file .env logs --tail=100 app web
 ```
 
 部署前后都应备份持久卷。数据库使用 WAL 模式，不能只在运行中复制单个 `.sqlite` 文件。下面的命令会短暂停止应用，把数据库与 `media/` 一起打包；请将备份包再复制到 ECS 之外保存：
 
 ```bash
-docker compose --env-file .env.production stop app
-docker compose --env-file .env.production run --rm --no-deps --entrypoint tar app -czf - -C /app/data . > ../labpilot-backup.tgz
-docker compose --env-file .env.production up -d
+docker compose --env-file .env stop app
+docker compose --env-file .env run --rm --no-deps --entrypoint tar app -czf - -C /app/data . > ../labpilot-backup.tgz
+docker compose --env-file .env up -d
 ```
 
 云资源释放前也先导出备份。恢复时先停掉应用，将备份包解压回同一个持久卷，再启动应用。
